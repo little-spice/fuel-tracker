@@ -40,59 +40,83 @@ Page({
 
     // ===== 小熊油耗标准算法 =====
     // 锚点：标记了「加满」或「亮灯」的记录
-    const anchors = sorted.filter(r => r.isFullTank || r.isLowFuelLight)
+    const allAnchors = sorted.filter(r => r.isFullTank || r.isLowFuelLight)
     const intervals = []
 
-    for (let i = 1; i < anchors.length; i++) {
-      const prev = anchors[i - 1]
-      const curr = anchors[i]
-      const kmDiff = curr.mileage - prev.mileage
-      if (kmDiff <= 0) continue
+    // 按锚点类型分别构建区间——加满和亮灯各自独立配对，
+    // 这样中间夹着不同类型锚点时也能正确匹配（如 加满A→亮灯B→加满C 能配对 A→C）
+    const buildIntervals = (anchorType) => {
+      const typedAnchors = allAnchors.filter(r =>
+        anchorType === 'full' ? r.isFullTank : r.isLowFuelLight
+      )
+      const result = []
 
-      let fuelLiters = null
-      let tag = ''
+      for (let i = 1; i < typedAnchors.length; i++) {
+        const prev = typedAnchors[i - 1]
+        const curr = typedAnchors[i]
+        const kmDiff = curr.mileage - prev.mileage
+        if (kmDiff <= 0) continue
 
-      // 算法1：连续两次加满（跳枪法）
-      // 油耗 = 第二次加油量 / 里程差 × 100
-      if (prev.isFullTank && curr.isFullTank && curr.liters !== null) {
-        fuelLiters = Number(curr.liters)
-        tag = '加满→加满'
-      }
-      // 算法2：连续两次亮灯
-      // 油耗 = 第一次加油量 / 里程差 × 100
-      else if (prev.isLowFuelLight && curr.isLowFuelLight && prev.liters !== null) {
-        fuelLiters = Number(prev.liters)
-        tag = '亮灯→亮灯'
-      }
-      // 阶段油耗：锚点之间不满足算法1/2时，累加区间内所有升数
-      else {
-        const prevIdx = sorted.findIndex(r => r.id === prev.id)
-        const currIdx = sorted.findIndex(r => r.id === curr.id)
-        if (prevIdx >= 0 && currIdx >= 0) {
-          for (let j = prevIdx; j <= currIdx; j++) {
-            if (sorted[j].liters !== null && Number(sorted[j].liters) > 0) {
-              fuelLiters = (fuelLiters || 0) + Number(sorted[j].liters)
+        let fuelLiters = null
+        const isFull = anchorType === 'full'
+
+        // 算法1（加满→加满）：油耗 = 第二次加油量 / 里程差 × 100
+        // 算法2（亮灯→亮灯）：油耗 = 第一次加油量 / 里程差 × 100
+        if (isFull && curr.liters !== null) {
+          fuelLiters = Number(curr.liters)
+        } else if (!isFull && prev.liters !== null) {
+          fuelLiters = Number(prev.liters)
+        }
+
+        let tag = isFull ? '加满→加满' : '亮灯→亮灯'
+
+        // 如果直接用算法拿不到升数，退化为阶段油耗：累加区间内所有升数
+        if (fuelLiters === null || fuelLiters <= 0) {
+          const prevIdx = sorted.findIndex(r => r.id === prev.id)
+          const currIdx = sorted.findIndex(r => r.id === curr.id)
+          if (prevIdx >= 0 && currIdx >= 0) {
+            for (let j = prevIdx; j <= currIdx; j++) {
+              if (sorted[j].liters !== null && Number(sorted[j].liters) > 0) {
+                fuelLiters = (fuelLiters || 0) + Number(sorted[j].liters)
+              }
             }
           }
-          if (fuelLiters !== null && fuelLiters > 0) {
-            if (prev.isFullTank && curr.isFullTank) tag = '加满→加满(阶段)'
-            else if (prev.isLowFuelLight && curr.isLowFuelLight) tag = '亮灯→亮灯(阶段)'
-            else tag = '阶段油耗'
-          }
+          tag += '(阶段)'
         }
+
+        if (fuelLiters === null || fuelLiters <= 0) continue
+
+        const consumption = (fuelLiters / kmDiff) * 100
+        result.push({
+          date: curr.date,
+          consumption,
+          kmDiff,
+          sumLiters: fuelLiters.toFixed(1),
+          tag
+        })
       }
-
-      if (fuelLiters === null || fuelLiters <= 0) continue
-
-      const consumption = (fuelLiters / kmDiff) * 100
-      intervals.push({
-        date: curr.date,
-        consumption,
-        kmDiff,
-        sumLiters: fuelLiters.toFixed(1),
-        tag
-      })
+      return result
     }
+
+    const fullIntervals = buildIntervals('full')
+    const lightIntervals = buildIntervals('light')
+
+    // 合并并去重：同一结束日期优先非阶段结果，再优先加满→加满
+    const intervalMap = {}
+    for (const iv of [...fullIntervals, ...lightIntervals]) {
+      const key = iv.date
+      if (!intervalMap[key]) {
+        intervalMap[key] = iv
+      } else {
+        const existing = intervalMap[key]
+        const existingIsStage = existing.tag.includes('(阶段)')
+        const ivIsStage = iv.tag.includes('(阶段)')
+        if (existingIsStage && !ivIsStage) intervalMap[key] = iv
+        else if (!existingIsStage && ivIsStage) { /* keep existing */ }
+        else if (!existingIsStage && !ivIsStage && iv.tag.includes('加满')) intervalMap[key] = iv
+      }
+    }
+    const intervals = [...Object.values(intervalMap)].sort((a, b) => a.date.localeCompare(b.date))
 
     let avgConsumption = '--'
     let latestConsumption = '--'

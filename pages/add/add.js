@@ -104,10 +104,10 @@ Page({
 
     this.setData({
       'form.price': String(price),
-      priceDate: date
+      priceDate: this.data.form.date
     })
     this.calcPreview()
-    wx.showToast({ title: '已获取 ' + grade + '# ' + price + '元/L', icon: 'success' })
+    wx.showToast({ title: grade + '# ' + price + '元/L（调价日 ' + date + '）', icon: 'success', duration: 2500 })
   },
   onDateChange(e) {
     this.setData({ 'form.date': e.detail.value })

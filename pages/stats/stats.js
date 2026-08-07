@@ -18,6 +18,18 @@ Page({
   },
   compute() {
     const records = storage.getAll()
+    // 修正旧版本数据：之前 liters 可能被存为字符串 '0.00' 或数字 0
+    let needsSave = false
+    records.forEach(r => {
+      if (r.liters === '0.00' || r.liters === 0 || (r.liters !== null && Number(r.liters) <= 0)) {
+        r.liters = null
+        needsSave = true
+      }
+    })
+    if (needsSave) {
+      storage.saveAll(records)
+      console.log('[油耗调试] 已修正旧版本 liters 数据')
+    }
     console.log('[油耗调试] 全部记录数:', records.length)
     records.forEach((r, i) => {
       console.log(`[油耗调试] 记录${i+1}:`, JSON.stringify({
@@ -79,9 +91,9 @@ Page({
 
         // 算法1（加满→加满）：油耗 = 第二次加油量 / 里程差 × 100
         // 算法2（亮灯→亮灯）：油耗 = 第一次加油量 / 里程差 × 100
-        if (isFull && curr.liters !== null) {
+        if (isFull && curr.liters !== null && Number(curr.liters) > 0) {
           fuelLiters = Number(curr.liters)
-        } else if (!isFull && prev.liters !== null) {
+        } else if (!isFull && prev.liters !== null && Number(prev.liters) > 0) {
           fuelLiters = Number(prev.liters)
         }
 

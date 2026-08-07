@@ -13,7 +13,8 @@ function add(record) {
   const records = getAll()
   record.id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6)
   record.createTime = new Date().toISOString()
-  record.liters = record.price > 0 ? (record.amount / record.price).toFixed(2) : '0.00'
+  // 无单价时不存储升数，避免 0 值污染油耗计算
+  record.liters = record.price > 0 ? Number((record.amount / record.price).toFixed(2)) : null
   records.unshift(record)
   saveAll(records)
   return record
@@ -24,9 +25,9 @@ function update(id, data) {
   const idx = records.findIndex(r => r.id === id)
   if (idx === -1) return null
   if (data.amount != null && data.price != null && Number(data.price) > 0) {
-    data.liters = (data.amount / data.price).toFixed(2)
+    data.liters = Number((Number(data.amount) / Number(data.price)).toFixed(2))
   } else if (data.price != null && Number(data.price) === 0) {
-    data.liters = '0.00'
+    data.liters = null
   }
   records[idx] = { ...records[idx], ...data }
   saveAll(records)

@@ -25,53 +25,71 @@ Page({
 
     const totalAmount = records.reduce((s, r) => s + Number(r.amount), 0)
 
-    // 只统计有单价的记录的升数和均价
-    const priced = records.filter(r => Number(r.price) > 0)
+    // 只统计有升数（填了单价）的记录
+    const priced = records.filter(r => r.liters !== null && Number(r.liters) > 0)
     const totalLiters = priced.reduce((s, r) => s + Number(r.liters), 0)
     const pricedAmount = priced.reduce((s, r) => s + Number(r.amount), 0)
-    const avgPrice = totalLiters > 0 ? (pricedAmount / totalLiters).toFixed(2) : '0.00'
+    const avgPrice = totalLiters > 0 ? (pricedAmount / totalLiters).toFixed(2) : '--'
 
-    // 按里程排序，过滤有效里程
+    // 按里程排序
     const sorted = [...records].filter(r => r.mileage > 0).sort((a, b) => a.mileage - b.mileage)
     let totalMileage = 0
     if (sorted.length >= 2) {
       totalMileage = sorted[sorted.length - 1].mileage - sorted[0].mileage
     }
 
-    // --- 满箱法 / 亮灯法 油耗计算 ---
-    // 只有同为"加满"或同为"亮灯"的相邻参考记录之间才能准确计算
-    const refs = sorted.filter(r => r.isFullTank || r.isLowFuelLight)
-
+    // ===== 小熊油耗标准算法 =====
+    // 锚点：标记了「加满」或「亮灯」的记录
+    const anchors = sorted.filter(r => r.isFullTank || r.isLowFuelLight)
     const intervals = []
-    for (let i = 1; i < refs.length; i++) {
-      const prev = refs[i - 1]
-      const curr = refs[i]
-      // 必须同类型（同加满或同亮灯）
-      const sameFullTank = prev.isFullTank && curr.isFullTank
-      const sameLight = prev.isLowFuelLight && curr.isLowFuelLight
-      if (!sameFullTank && !sameLight) continue
 
+    for (let i = 1; i < anchors.length; i++) {
+      const prev = anchors[i - 1]
+      const curr = anchors[i]
       const kmDiff = curr.mileage - prev.mileage
       if (kmDiff <= 0) continue
 
-      // 累加从 prev 之后到 curr（含）之间所有有单价记录的升数
-      const prevIdx = sorted.findIndex(r => r.id === prev.id)
-      const currIdx = sorted.findIndex(r => r.id === curr.id)
-      let sumLiters = 0
-      for (let j = prevIdx + 1; j <= currIdx; j++) {
-        if (Number(sorted[j].price) > 0) {
-          sumLiters += Number(sorted[j].liters)
+      let fuelLiters = null
+      let tag = ''
+
+      // 算法1：连续两次加满（跳枪法）
+      // 油耗 = 第二次加油量 / 里程差 × 100
+      if (prev.isFullTank && curr.isFullTank && curr.liters !== null) {
+        fuelLiters = Number(curr.liters)
+        tag = '加满→加满'
+      }
+      // 算法2：连续两次亮灯
+      // 油耗 = 第一次加油量 / 里程差 × 100
+      else if (prev.isLowFuelLight && curr.isLowFuelLight && prev.liters !== null) {
+        fuelLiters = Number(prev.liters)
+        tag = '亮灯→亮灯'
+      }
+      // 阶段油耗：锚点之间不满足算法1/2时，累加区间内所有升数
+      else {
+        const prevIdx = sorted.findIndex(r => r.id === prev.id)
+        const currIdx = sorted.findIndex(r => r.id === curr.id)
+        if (prevIdx >= 0 && currIdx >= 0) {
+          for (let j = prevIdx; j <= currIdx; j++) {
+            if (sorted[j].liters !== null && Number(sorted[j].liters) > 0) {
+              fuelLiters = (fuelLiters || 0) + Number(sorted[j].liters)
+            }
+          }
+          if (fuelLiters !== null && fuelLiters > 0) {
+            if (prev.isFullTank && curr.isFullTank) tag = '加满→加满(阶段)'
+            else if (prev.isLowFuelLight && curr.isLowFuelLight) tag = '亮灯→亮灯(阶段)'
+            else tag = '阶段油耗'
+          }
         }
       }
-      if (sumLiters <= 0) continue
 
-      const consumption = (sumLiters / kmDiff) * 100
-      const tag = sameFullTank ? '加满→加满' : '亮灯→亮灯'
+      if (fuelLiters === null || fuelLiters <= 0) continue
+
+      const consumption = (fuelLiters / kmDiff) * 100
       intervals.push({
         date: curr.date,
         consumption,
         kmDiff,
-        sumLiters: sumLiters.toFixed(1),
+        sumLiters: fuelLiters.toFixed(1),
         tag
       })
     }
@@ -92,11 +110,11 @@ Page({
       }
       gradeMap[r.fuelGrade].count++
       gradeMap[r.fuelGrade].totalAmount += Number(r.amount)
-      if (Number(r.price) > 0) {
+      if (r.liters !== null && Number(r.liters) > 0) {
         gradeMap[r.fuelGrade].totalLiters += Number(r.liters)
       }
     })
-    const maxLiters = Math.max(...Object.values(gradeMap).map(g => g.totalLiters))
+    const maxLiters = Math.max(...Object.values(gradeMap).map(g => g.totalLiters), 1)
     const gradeStats = Object.values(gradeMap).map(g => ({
       ...g,
       totalAmount: g.totalAmount.toFixed(0),
@@ -140,13 +158,12 @@ Page({
         canvas.height = height * dpr
         ctx.scale(dpr, dpr)
 
-        const points = intervals.map((iv, i) => ({
+        const points = intervals.map(iv => ({
           date: iv.date,
           consumption: iv.consumption,
           label: iv.tag
         }))
 
-        // If only 1 point, duplicate it to draw something visible
         const drawPoints = points.length === 1
           ? [{ ...points[0] }, { ...points[0], date: points[0].date }]
           : points
@@ -168,15 +185,13 @@ Page({
         ctx.fillStyle = '#fafafa'
         ctx.fillRect(0, 0, width, height)
 
-        // grid
         ctx.strokeStyle = '#eee'
         ctx.lineWidth = 0.5
-        for (let i = 0; i <= 4; i++) {
-          const y = pad.top + (i / 4) * plotH
+        for (let k = 0; k <= 4; k++) {
+          const y = pad.top + (k / 4) * plotH
           ctx.beginPath(); ctx.moveTo(pad.left, y); ctx.lineTo(pad.left + plotW, y); ctx.stroke()
         }
 
-        // avg line
         if (intervals.length > 1) {
           const avgVal = intervals.reduce((s, iv) => s + iv.consumption, 0) / intervals.length
           const avgY = toY(avgVal)
@@ -188,14 +203,12 @@ Page({
           ctx.lineTo(pad.left + plotW, avgY)
           ctx.stroke()
           ctx.setLineDash([])
-          // avg label
           ctx.fillStyle = '#e94560'
           ctx.font = '10px sans-serif'
           ctx.textAlign = 'left'
           ctx.fillText('均值 ' + avgVal.toFixed(2), pad.left + 6, avgY - 8)
         }
 
-        // axes
         ctx.strokeStyle = '#ddd'
         ctx.lineWidth = 1
         ctx.beginPath()
@@ -204,13 +217,12 @@ Page({
         ctx.lineTo(pad.left + plotW, pad.top + plotH)
         ctx.stroke()
 
-        // y-axis labels
         ctx.fillStyle = '#bbb'
         ctx.font = '10px sans-serif'
         ctx.textAlign = 'right'
-        for (let i = 0; i <= 4; i++) {
-          const v = minV + (i / 4) * range
-          const y = pad.top + plotH - (i / 4) * plotH
+        for (let k = 0; k <= 4; k++) {
+          const v = minV + (k / 4) * range
+          const y = pad.top + plotH - (k / 4) * plotH
           ctx.fillText(v.toFixed(1), pad.left - 6, y + 3)
         }
         ctx.save()
@@ -222,30 +234,27 @@ Page({
         ctx.fillText('L/100km', 0, 0)
         ctx.restore()
 
-        // x-axis labels
         ctx.textAlign = 'center'
         ctx.fillStyle = '#bbb'
         ctx.font = '10px sans-serif'
-        for (let i = 0; i < drawPoints.length; i++) {
-          const label = points.length === 1 && i === 1
+        for (let k = 0; k < drawPoints.length; k++) {
+          const label = points.length === 1 && k === 1
             ? points[0].date.slice(5)
-            : drawPoints[i].date.slice(5)
-          ctx.fillText(label, toX(i), pad.top + plotH + 18)
-          // tag below date
-          if (points.length > 1 || i === 0) {
-            const pt = points.length === 1 ? points[0] : points[i]
+            : drawPoints[k].date.slice(5)
+          ctx.fillText(label, toX(k), pad.top + plotH + 18)
+          if (points.length > 1 || k === 0) {
+            const pt = points.length === 1 ? points[0] : points[k]
             ctx.fillStyle = '#ddd'
             ctx.font = '9px sans-serif'
-            ctx.fillText(pt.label, toX(i), pad.top + plotH + 33)
+            ctx.fillText(pt.label, toX(k), pad.top + plotH + 33)
             ctx.fillStyle = '#bbb'
             ctx.font = '10px sans-serif'
           }
         }
 
-        // fill area
         ctx.beginPath()
         ctx.moveTo(toX(0), pad.top + plotH)
-        drawPoints.forEach((p, i) => ctx.lineTo(toX(i), toY(p.consumption)))
+        drawPoints.forEach((p, idx) => ctx.lineTo(toX(idx), toY(p.consumption)))
         ctx.lineTo(toX(drawPoints.length - 1), pad.top + plotH)
         ctx.closePath()
         const gradient = ctx.createLinearGradient(0, pad.top, 0, pad.top + plotH)
@@ -254,22 +263,20 @@ Page({
         ctx.fillStyle = gradient
         ctx.fill()
 
-        // line
         ctx.strokeStyle = '#e94560'
         ctx.lineWidth = 2.5
         ctx.lineJoin = 'round'
         ctx.beginPath()
-        drawPoints.forEach((p, i) => {
-          if (i === 0) ctx.moveTo(toX(i), toY(p.consumption))
-          else ctx.lineTo(toX(i), toY(p.consumption))
+        drawPoints.forEach((p, idx) => {
+          if (idx === 0) ctx.moveTo(toX(idx), toY(p.consumption))
+          else ctx.lineTo(toX(idx), toY(p.consumption))
         })
         ctx.stroke()
 
-        // dots
-        drawPoints.forEach((p, i) => {
-          if (points.length === 1 && i === 1) return
+        drawPoints.forEach((p, idx) => {
+          if (points.length === 1 && idx === 1) return
           ctx.beginPath()
-          ctx.arc(toX(i), toY(p.consumption), 4, 0, Math.PI * 2)
+          ctx.arc(toX(idx), toY(p.consumption), 4, 0, Math.PI * 2)
           ctx.fillStyle = '#fff'
           ctx.fill()
           ctx.strokeStyle = '#e94560'

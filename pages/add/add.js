@@ -15,7 +15,7 @@ Page({
       amount: '',
       price: ''
     },
-    litersPreview: '0.00'
+    litersPreview: '--'
   },
   onLoad(options) {
     const today = new Date()
@@ -88,7 +88,7 @@ Page({
       const liters = (Number(amount) / Number(price)).toFixed(2)
       this.setData({ litersPreview: liters })
     } else {
-      this.setData({ litersPreview: '0.00' })
+      this.setData({ litersPreview: '--' })
     }
   },
   onSubmit() {

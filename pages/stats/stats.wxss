@@ -154,13 +154,3 @@
 .grade-bar-95 { background: linear-gradient(90deg, #42a5f5, #1e88e5); }
 .grade-bar-98 { background: linear-gradient(90deg, #ffa726, #f57c00); }
 .grade-bar-label { font-size: 22rpx; color: #bbb; }
-
-.debug-panel {
-  margin: 24rpx 32rpx;
-  padding: 24rpx;
-  background: #fffbe6;
-  border: 1rpx solid #ffe58f;
-  border-radius: 12rpx;
-}
-.debug-title { font-size: 24rpx; color: #d48806; margin-bottom: 12rpx; font-weight: 600; }
-.debug-text { font-size: 20rpx; color: #8c6d00; white-space: pre-line; line-height: 1.6; }

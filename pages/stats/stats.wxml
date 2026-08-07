@@ -31,11 +31,6 @@
       </view>
     </view>
 
-    <view class="debug-panel" wx:if="{{debugInfo && records.length}}">
-      <view class="debug-title">🔍 调试信息</view>
-      <text class="debug-text">{{debugInfo}}</text>
-    </view>
-
     <view class="section">
       <view class="section-header">
         <text class="section-title">油耗趋势</text>

@@ -1,4 +1,5 @@
 const storage = require('../../utils/storage')
+const oilPrice = require('../../utils/oilPrice')
 
 Page({
   data: {
@@ -16,6 +17,9 @@ Page({
       price: ''
     },
     litersPreview: '--'
+    ,
+    fetchingPrice: false,
+    priceDate: ''
   },
   onLoad(options) {
     const today = new Date()
@@ -60,6 +64,50 @@ Page({
         this.calcPreview()
       }
     }
+  },
+  async onFetchPrice() {
+    const profile = storage.getUserProfile()
+    if (!profile.apiId || !profile.apiKey) {
+      wx.showModal({
+        title: '未配置 API',
+        content: '请先在「我的」页面配置 apihz.cn 的开发者 ID 和通讯秘钥。',
+        showCancel: false
+      })
+      return
+    }
+    if (!profile.region) {
+      wx.showModal({
+        title: '未设置地区',
+        content: '请先在「我的」页面设置用车地区（省份名）。',
+        showCancel: false
+      })
+      return
+    }
+
+    this.setData({ fetchingPrice: true })
+
+    const result = await oilPrice.fetchOilPrice(profile.region)
+    this.setData({ fetchingPrice: false })
+
+    if (!result.success) {
+      wx.showToast({ title: result.error || '获取油价失败', icon: 'none', duration: 2000 })
+      return
+    }
+
+    const grade = this.data.form.fuelGrade
+    const { price, date } = oilPrice.extractPrice(result.data, grade)
+
+    if (price === null || price <= 0) {
+      wx.showToast({ title: '该地区暂无 ' + grade + '# 油价数据', icon: 'none' })
+      return
+    }
+
+    this.setData({
+      'form.price': String(price),
+      priceDate: date
+    })
+    this.calcPreview()
+    wx.showToast({ title: '已获取 ' + grade + '# ' + price + '元/L', icon: 'success' })
   },
   onDateChange(e) {
     this.setData({ 'form.date': e.detail.value })

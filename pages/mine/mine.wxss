@@ -98,3 +98,10 @@
   border-radius: 12rpx;
   margin-top: 8rpx;
 }
+
+.form-hint {
+  padding: 12rpx 0 0;
+  font-size: 22rpx;
+  color: #bbb;
+  line-height: 1.5;
+}

@@ -40,14 +40,24 @@
 
     <view class="form-group">
       <text class="form-label">油价 (元/升)</text>
+      <view class="price-row">
       <input
         class="form-input"
+          style="flex:1"
         type="digit"
         placeholder="选填"
         value="{{form.price}}"
         bindinput="onFieldInput"
         data-field="price"
       />
+        <button
+          class="fetch-price-btn {{fetchingPrice ? 'fetching' : ''}}"
+          bindtap="onFetchPrice"
+          disabled="{{fetchingPrice}}"
+          size="mini"
+        >{{fetchingPrice ? '获取中' : '获取油价'}}</button>
+      </view>
+      <text class="price-date" wx:if="{{priceDate}}">{{priceDate}}</text>
     </view>
 
     <view class="form-group">

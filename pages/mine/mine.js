@@ -72,6 +72,18 @@ Page({
       'profile.defaultFuelGrade': this.data.fuelGrades[idx]
     })
   },
+  onApiIdInput(e) {
+    const profile = storage.getUserProfile()
+    profile.apiId = e.detail.value
+    storage.saveUserProfile(profile)
+    this.setData({ 'profile.apiId': e.detail.value })
+  },
+  onApiKeyInput(e) {
+    const profile = storage.getUserProfile()
+    profile.apiKey = e.detail.value
+    storage.saveUserProfile(profile)
+    this.setData({ 'profile.apiKey': e.detail.value })
+  },
   onClearProfile() {
     wx.showModal({
       title: '清除信息',

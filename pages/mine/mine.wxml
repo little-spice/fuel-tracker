@@ -40,6 +40,32 @@
     </view>
   </view>
 
+  <view class="section-title">油价 API 配置</view>
+  <view class="info-card">
+    <view class="form-group">
+      <text class="form-label">开发者 ID</text>
+      <input
+        class="form-input"
+        placeholder="在 apihz.cn 用户中心获取"
+        value="{{profile.apiId}}"
+        bindblur="onApiIdInput"
+      />
+    </view>
+    <view class="form-group">
+      <text class="form-label">通讯秘钥 Key</text>
+      <input
+        class="form-input"
+        placeholder="在 apihz.cn 用户中心获取"
+        password="{{true}}"
+        value="{{profile.apiKey}}"
+        bindblur="onApiKeyInput"
+      />
+    </view>
+    <view class="form-hint">
+      <text>注册地址：apihz.cn → 用户中心 → 获取 ID 和 Key（免费）</text>
+    </view>
+  </view>
+
   <view class="section-title">关于</view>
   <view class="info-card">
     <view class="about-row">

@@ -23,12 +23,15 @@
     </view>
     <view class="form-group">
       <text class="form-label">用车地区</text>
-      <input
-        class="form-input"
-        placeholder="如：北京"
-        value="{{profile.region}}"
-        bindblur="onRegionInput"
-      />
+      <picker
+        mode="region"
+        value="{{regionPickerValue}}"
+        bindchange="onRegionChange"
+      >
+        <view class="form-picker">
+          {{regionDisplay || '请选择地区'}}
+        </view>
+      </picker>
     </view>
     <view class="form-group">
       <text class="form-label">默认油号</text>

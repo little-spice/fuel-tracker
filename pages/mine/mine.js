@@ -5,6 +5,7 @@ Page({
     isLoggedIn: false,
     avatarUrl: '',
     nickName: '',
+    regionDisplay: '',
     profile: {
       carModel: '',
       region: '',
@@ -18,6 +19,7 @@ Page({
   },
   loadProfile() {
     const profile = storage.getUserProfile()
+    const regionFull = profile.regionFull || profile.region || ''
     const gradeIndex = profile.defaultFuelGrade
       ? this.data.fuelGrades.indexOf(profile.defaultFuelGrade)
       : -1
@@ -25,6 +27,7 @@ Page({
       isLoggedIn: !!profile.nickName,
       avatarUrl: profile.avatarUrl || '',
       nickName: profile.nickName || '',
+      regionDisplay: regionFull,
       profile: {
         carModel: profile.carModel || '',
         region: profile.region || '',
@@ -56,11 +59,22 @@ Page({
     storage.saveUserProfile(profile)
     this.setData({ 'profile.carModel': e.detail.value })
   },
-  onRegionInput(e) {
+  onRegionChange(e) {
+    const value = e.detail.value
+    if (!value || value.length === 0) return
+
+    // 去掉省份的"省"/"市"后缀供 API 使用
+    const province = value[0].replace(/[省市]$/, '')
+    const regionFull = value.join(' ')
+
     const profile = storage.getUserProfile()
-    profile.region = e.detail.value
+    profile.region = province
+    profile.regionFull = regionFull
     storage.saveUserProfile(profile)
-    this.setData({ 'profile.region': e.detail.value })
+    this.setData({
+      'profile.region': province,
+      regionDisplay: regionFull
+    })
   },
   onGradeChange(e) {
     const idx = Number(e.detail.value)
@@ -71,18 +85,6 @@ Page({
       gradeIndex: idx,
       'profile.defaultFuelGrade': this.data.fuelGrades[idx]
     })
-  },
-  onApiIdInput(e) {
-    const profile = storage.getUserProfile()
-    profile.apiId = e.detail.value
-    storage.saveUserProfile(profile)
-    this.setData({ 'profile.apiId': e.detail.value })
-  },
-  onApiKeyInput(e) {
-    const profile = storage.getUserProfile()
-    profile.apiKey = e.detail.value
-    storage.saveUserProfile(profile)
-    this.setData({ 'profile.apiKey': e.detail.value })
   },
   onClearProfile() {
     wx.showModal({

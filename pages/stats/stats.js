@@ -9,6 +9,7 @@ Page({
     avgConsumption: '--',
     totalMileage: '0',
     recordCount: 0,
+    debugInfo: '',
     gradeStats: [],
     hasChartData: false,
     latestConsumption: '--'
@@ -152,6 +153,24 @@ Page({
     const intervals = [...Object.values(intervalMap)].sort((a, b) => a.date.localeCompare(b.date))
     console.log('[油耗调试] 最终区间数:', intervals.length)
     intervals.forEach(iv => console.log('[油耗调试] 最终区间:', JSON.stringify(iv)))
+    
+    // 构建调试信息
+    const debugLines = []
+    debugLines.push('总记录:' + records.length + ' | 有里程:' + sorted.length + ' | 锚点:' + allAnchors.length)
+    debugLines.push('加满锚点:' + allAnchors.filter(r => r.isFullTank).length + ' | 亮灯锚点:' + allAnchors.filter(r => r.isLowFuelLight).length)
+    debugLines.push('加满区间:' + fullIntervals.length + ' | 亮灯区间:' + lightIntervals.length + ' | 最终:' + intervals.length)
+    if (allAnchors.length > 0) {
+      allAnchors.forEach((a, i) => {
+        debugLines.push('锚点' + (i+1) + ': ' + a.date + ' 里程=' + a.mileage + ' 升数=' + a.liters + ' 加满=' + a.isFullTank + ' 亮灯=' + a.isLowFuelLight)
+      })
+    }
+    if (intervals.length === 0 && allAnchors.length >= 2) {
+      debugLines.push('有锚点但无区间：请检查是否填了单价（升数需>0）')
+    }
+    if (allAnchors.length < 2) {
+      debugLines.push('锚点不足：需≥2个加满或≥2个亮灯，且都填了里程')
+    }
+    this.setData({ debugInfo: debugLines.join('\n') })
 
     let avgConsumption = '--'
     let latestConsumption = '--'

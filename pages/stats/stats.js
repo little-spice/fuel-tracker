@@ -41,7 +41,6 @@ Page({
     // ===== 小熊油耗标准算法 =====
     // 锚点：标记了「加满」或「亮灯」的记录
     const allAnchors = sorted.filter(r => r.isFullTank || r.isLowFuelLight)
-    const intervals = []
 
     // 按锚点类型分别构建区间——加满和亮灯各自独立配对，
     // 这样中间夹着不同类型锚点时也能正确匹配（如 加满A→亮灯B→加满C 能配对 A→C）

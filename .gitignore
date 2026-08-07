@@ -1,0 +1,12 @@
+# WeChat Mini Program
+project.private.config.json
+
+# OS
+.DS_Store
+Thumbs.db
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo

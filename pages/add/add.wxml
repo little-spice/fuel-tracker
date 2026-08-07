@@ -1,0 +1,81 @@
+<view class="container">
+  <view class="form-card">
+    <view class="form-group">
+      <text class="form-label">日期</text>
+      <picker mode="date" value="{{form.date}}" bindchange="onDateChange">
+        <view class="form-picker">{{form.date || '请选择日期'}}</view>
+      </picker>
+    </view>
+
+    <view class="form-group">
+      <text class="form-label">油号标号</text>
+      <picker mode="selector" range="{{fuelGrades}}" value="{{gradeIndex}}" bindchange="onGradeChange">
+        <view class="form-picker">{{form.fuelGrade || '请选择标号'}}#</view>
+      </picker>
+    </view>
+
+    <view class="form-group required">
+      <text class="form-label">加油金额 (元) <text class="required-star">*</text></text>
+      <input
+        class="form-input"
+        type="digit"
+        placeholder="必填"
+        value="{{form.amount}}"
+        bindinput="onFieldInput"
+        data-field="amount"
+      />
+    </view>
+
+    <view class="form-group">
+      <text class="form-label">当前里程 (km)</text>
+      <input
+        class="form-input"
+        type="digit"
+        placeholder="选填"
+        value="{{form.mileage}}"
+        bindinput="onFieldInput"
+        data-field="mileage"
+      />
+    </view>
+
+    <view class="form-group">
+      <text class="form-label">油价 (元/升)</text>
+      <input
+        class="form-input"
+        type="digit"
+        placeholder="选填"
+        value="{{form.price}}"
+        bindinput="onFieldInput"
+        data-field="price"
+      />
+    </view>
+
+    <view class="form-group">
+      <text class="form-label">加满</text>
+      <view class="toggle-wrap">
+        <switch checked="{{isFullTank}}" bindchange="onToggleFullTank" color="#e94560"/>
+      </view>
+    </view>
+
+    <view class="form-group">
+      <text class="form-label">亮灯</text>
+      <view class="toggle-wrap">
+        <switch checked="{{isLowFuelLight}}" bindchange="onToggleLowFuel" color="#e94560"/>
+      </view>
+    </view>
+
+    <view class="calc-preview" wx:if="{{form.amount && form.price}}">
+      <text class="calc-text">
+        预估加油量：<text class="calc-value">{{litersPreview}} L</text>
+      </text>
+    </view>
+  </view>
+
+  <button class="submit-btn" bindtap="onSubmit">
+    {{isEdit ? '保存修改' : '记一笔'}}
+  </button>
+
+  <button class="cancel-btn" wx:if="{{isEdit}}" bindtap="onCancel">
+    取消
+  </button>
+</view>

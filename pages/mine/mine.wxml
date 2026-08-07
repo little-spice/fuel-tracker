@@ -1,0 +1,58 @@
+<view class="container">
+  <view class="profile-header">
+    <block wx:if="{{isLoggedIn}}">
+      <image class="avatar" src="{{avatarUrl}}" mode="aspectFill" />
+      <text class="nickname">{{nickName}}</text>
+    </block>
+    <block wx:else>
+      <view class="avatar-placeholder">👤</view>
+      <button class="login-btn" bindtap="onLogin">微信一键登录</button>
+    </block>
+  </view>
+
+  <view class="section-title">车辆信息</view>
+  <view class="info-card">
+    <view class="form-group">
+      <text class="form-label">车辆型号</text>
+      <input
+        class="form-input"
+        placeholder="如：卡罗拉 2023款"
+        value="{{profile.carModel}}"
+        bindblur="onCarModelInput"
+      />
+    </view>
+    <view class="form-group">
+      <text class="form-label">用车地区</text>
+      <input
+        class="form-input"
+        placeholder="如：北京"
+        value="{{profile.region}}"
+        bindblur="onRegionInput"
+      />
+    </view>
+    <view class="form-group">
+      <text class="form-label">默认油号</text>
+      <picker mode="selector" range="{{fuelGrades}}" value="{{gradeIndex}}" bindchange="onGradeChange">
+        <view class="form-picker">
+          {{gradeIndex >= 0 ? fuelGrades[gradeIndex] + '#' : '请选择'}}
+        </view>
+      </picker>
+    </view>
+  </view>
+
+  <view class="section-title">关于</view>
+  <view class="info-card">
+    <view class="about-row">
+      <text class="about-label">版本</text>
+      <text class="about-value">1.0.0</text>
+    </view>
+    <view class="about-row">
+      <text class="about-label">功能</text>
+      <text class="about-value">加油记录与油耗统计</text>
+    </view>
+  </view>
+
+  <button class="clear-btn" wx:if="{{isLoggedIn}}" bindtap="onClearProfile">
+    清除个人信息
+  </button>
+</view>

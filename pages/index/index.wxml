@@ -1,0 +1,66 @@
+<view class="container">
+  <view class="summary-bar" wx:if="{{records.length}}">
+    <view class="summary-item">
+      <text class="summary-label">总花费</text>
+      <text class="summary-value">¥{{totalAmount}}</text>
+    </view>
+    <view class="summary-item">
+      <text class="summary-label">总升数</text>
+      <text class="summary-value">{{totalLiters}}L</text>
+    </view>
+    <view class="summary-item">
+      <text class="summary-label">记录数</text>
+      <text class="summary-value">{{records.length}}条</text>
+    </view>
+  </view>
+
+  <view class="empty" wx:if="{{!records.length}}">
+    <view class="empty-icon">⛽</view>
+    <text class="empty-text">还没有加油记录</text>
+    <text class="empty-sub">点击下方按钮开始记录</text>
+  </view>
+
+  <view class="record-list" wx:if="{{records.length}}">
+    <view
+      class="record-card"
+      wx:for="{{records}}"
+      wx:key="id"
+      data-id="{{item.id}}"
+      bindtap="onTapRecord"
+    >
+      <view class="card-header">
+        <view class="fuel-badge">{{item.fuelGrade}}#</view>
+        <text class="card-date">{{item.date}}</text>
+        <view class="card-tags">
+          <text class="tag tag-full" wx:if="{{item.isFullTank}}">已加满</text>
+          <text class="tag tag-light" wx:if="{{item.isLowFuelLight}}">亮灯</text>
+        </view>
+        <text class="card-delete" data-id="{{item.id}}" catchtap="onDelete">删除</text>
+      </view>
+      <view class="card-body">
+        <view class="card-col">
+          <text class="col-label">加油金额</text>
+          <text class="col-value price">¥{{item.amount}}</text>
+        </view>
+        <view class="card-col">
+          <text class="col-label">加油升数</text>
+          <text class="col-value">{{item.price > 0 ? item.liters + ' L' : '--'}}</text>
+        </view>
+        <view class="card-col">
+          <text class="col-label">单价</text>
+          <text class="col-value">{{item.price > 0 ? '¥' + item.price + '/L' : '--'}}</text>
+        </view>
+      </view>
+      <view class="card-footer" wx:if="{{item.mileage > 0}}">
+        <text class="footer-text">里程 {{item.mileage}} km</text>
+        <text class="footer-text" wx:if="{{index > 0 && records[index - 1].mileage > 0}}">
+          间隔 {{item.mileage - records[index - 1].mileage}} km
+        </text>
+      </view>
+    </view>
+  </view>
+</view>
+
+<view class="fab" bindtap="onAdd">
+  <text class="fab-text">+</text>
+</view>

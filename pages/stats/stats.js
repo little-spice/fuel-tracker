@@ -18,6 +18,13 @@ Page({
   },
   compute() {
     const records = storage.getAll()
+    console.log('[油耗调试] 全部记录数:', records.length)
+    records.forEach((r, i) => {
+      console.log(`[油耗调试] 记录${i+1}:`, JSON.stringify({
+        date: r.date, mileage: r.mileage, amount: r.amount, price: r.price,
+        liters: r.liters, isFullTank: r.isFullTank, isLowFuelLight: r.isLowFuelLight
+      }))
+    })
     if (!records.length) {
       this.setData({ records: [], hasChartData: false })
       return
@@ -33,6 +40,8 @@ Page({
 
     // 按里程排序
     const sorted = [...records].filter(r => r.mileage > 0).sort((a, b) => a.mileage - b.mileage)
+    console.log('[油耗调试] 有里程记录数(sorted):', sorted.length)
+    console.log('[油耗调试] 总记录数(records):', records.length, '被过滤掉(无里程):', records.length - sorted.length)
     let totalMileage = 0
     if (sorted.length >= 2) {
       totalMileage = sorted[sorted.length - 1].mileage - sorted[0].mileage
@@ -41,6 +50,13 @@ Page({
     // ===== 小熊油耗标准算法 =====
     // 锚点：标记了「加满」或「亮灯」的记录
     const allAnchors = sorted.filter(r => r.isFullTank || r.isLowFuelLight)
+    console.log('[油耗调试] 锚点总数:', allAnchors.length)
+    console.log('[油耗调试] 加满锚点:', allAnchors.filter(r => r.isFullTank).length, '亮灯锚点:', allAnchors.filter(r => r.isLowFuelLight).length)
+    allAnchors.forEach((a, i) => {
+      console.log(`[油耗调试] 锚点${i+1}:`, JSON.stringify({
+        date: a.date, mileage: a.mileage, liters: a.liters, isFullTank: a.isFullTank, isLowFuelLight: a.isLowFuelLight
+      }))
+    })
 
     // 按锚点类型分别构建区间——加满和亮灯各自独立配对，
     // 这样中间夹着不同类型锚点时也能正确匹配（如 加满A→亮灯B→加满C 能配对 A→C）
@@ -48,12 +64,14 @@ Page({
       const typedAnchors = allAnchors.filter(r =>
         anchorType === 'full' ? r.isFullTank : r.isLowFuelLight
       )
+      console.log('[油耗调试] buildIntervals(' + anchorType + ') 同类型锚点数:', typedAnchors.length)
       const result = []
 
       for (let i = 1; i < typedAnchors.length; i++) {
         const prev = typedAnchors[i - 1]
         const curr = typedAnchors[i]
         const kmDiff = curr.mileage - prev.mileage
+        console.log('[油耗调试] ' + anchorType + ' pair #' + i + ': kmDiff=' + kmDiff + ' prev.liters=' + prev.liters + ' curr.liters=' + curr.liters)
         if (kmDiff <= 0) continue
 
         let fuelLiters = null
@@ -84,6 +102,7 @@ Page({
         }
 
         if (fuelLiters === null || fuelLiters <= 0) continue
+        console.log('[油耗调试] ' + anchorType + ' pair #' + i + ': 成功, tag=' + tag + ' fuelLiters=' + fuelLiters + ' consumption=' + ((fuelLiters / kmDiff) * 100).toFixed(2))
 
         const consumption = (fuelLiters / kmDiff) * 100
         result.push({
@@ -99,6 +118,9 @@ Page({
 
     const fullIntervals = buildIntervals('full')
     const lightIntervals = buildIntervals('light')
+    console.log('[油耗调试] 加满区间数:', fullIntervals.length, '亮灯区间数:', lightIntervals.length)
+    fullIntervals.forEach(iv => console.log('[油耗调试] 加满区间:', JSON.stringify(iv)))
+    lightIntervals.forEach(iv => console.log('[油耗调试] 亮灯区间:', JSON.stringify(iv)))
 
     // 合并并去重：同一结束日期优先非阶段结果，再优先加满→加满
     const intervalMap = {}
@@ -116,6 +138,8 @@ Page({
       }
     }
     const intervals = [...Object.values(intervalMap)].sort((a, b) => a.date.localeCompare(b.date))
+    console.log('[油耗调试] 最终区间数:', intervals.length)
+    intervals.forEach(iv => console.log('[油耗调试] 最终区间:', JSON.stringify(iv)))
 
     let avgConsumption = '--'
     let latestConsumption = '--'

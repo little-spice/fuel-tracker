@@ -1,5 +1,6 @@
 const STORAGE_KEY = 'fuel_records'
 const USER_KEY = 'fuel_user_profile'
+const config = require('../config')
 
 function getAll() {
   return wx.getStorageSync(STORAGE_KEY) || []
@@ -45,7 +46,12 @@ function getById(id) {
 }
 
 function getUserProfile() {
-  return wx.getStorageSync(USER_KEY) || {}
+  const saved = wx.getStorageSync(USER_KEY) || {}
+  // 从本地 config.js 合并默认值（不覆盖已保存的值）
+  if (!saved.apiId && config.apiId) saved.apiId = config.apiId
+  if (!saved.apiKey && config.apiKey) saved.apiKey = config.apiKey
+  if (!saved.region && config.defaultRegion) saved.region = config.defaultRegion
+  return saved
 }
 
 function saveUserProfile(profile) {

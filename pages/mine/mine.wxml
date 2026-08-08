@@ -53,6 +53,10 @@
       <text class="about-label">功能</text>
       <text class="about-value">加油记录与油耗统计</text>
     </view>
+    <view class="about-row" bindtap="onShowPrivacy">
+      <text class="about-label">隐私说明</text>
+      <text class="about-arrow">›</text>
+    </view>
   </view>
 
   <button class="clear-btn" bindtap="onClearProfile">

@@ -82,6 +82,10 @@
   font-size: 26rpx;
   color: #999;
 }
+.about-arrow {
+  font-size: 32rpx;
+  color: #ccc;
+}
 .clear-btn {
   width: 100%;
   height: 88rpx;

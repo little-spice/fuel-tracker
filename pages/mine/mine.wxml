@@ -1,13 +1,13 @@
 <view class="container">
   <view class="profile-header">
-    <block wx:if="{{isLoggedIn}}">
-      <image class="avatar" src="{{avatarUrl}}" mode="aspectFill" />
-      <text class="nickname">{{nickName}}</text>
-    </block>
-    <block wx:else>
-      <view class="avatar-placeholder">👤</view>
-      <button class="login-btn" bindtap="onLogin">微信一键登录</button>
-    </block>
+    <view class="avatar-placeholder">👤</view>
+    <input
+      class="nickname-input"
+      placeholder="请输入昵称"
+      value="{{nickName}}"
+      bindblur="onNickNameInput"
+      maxlength="12"
+    />
   </view>
 
   <view class="section-title">车辆信息</view>
@@ -55,7 +55,7 @@
     </view>
   </view>
 
-  <button class="clear-btn" wx:if="{{isLoggedIn}}" bindtap="onClearProfile">
+  <button class="clear-btn" bindtap="onClearProfile">
     清除个人信息
   </button>
 </view>

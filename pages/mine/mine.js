@@ -2,7 +2,6 @@ const storage = require('../../utils/storage')
 
 Page({
   data: {
-    isLoggedIn: false,
     avatarUrl: '',
     nickName: '',
     regionDisplay: '',
@@ -24,7 +23,6 @@ Page({
       ? this.data.fuelGrades.indexOf(profile.defaultFuelGrade)
       : -1
     this.setData({
-      isLoggedIn: !!profile.nickName,
       avatarUrl: profile.avatarUrl || '',
       nickName: profile.nickName || '',
       regionDisplay: regionFull,
@@ -36,22 +34,11 @@ Page({
       gradeIndex: gradeIndex >= 0 ? gradeIndex : -1
     })
   },
-  onLogin() {
-    wx.getUserProfile({
-      desc: '用于展示用户信息',
-      success: (res) => {
-        const userInfo = res.userInfo
-        const profile = storage.getUserProfile()
-        profile.avatarUrl = userInfo.avatarUrl
-        profile.nickName = userInfo.nickName
-        storage.saveUserProfile(profile)
-        this.loadProfile()
-        wx.showToast({ title: '登录成功', icon: 'success' })
-      },
-      fail: () => {
-        wx.showToast({ title: '需要授权才能登录', icon: 'none' })
-      }
-    })
+  onNickNameInput(e) {
+    const profile = storage.getUserProfile()
+    profile.nickName = e.detail.value
+    storage.saveUserProfile(profile)
+    this.setData({ nickName: e.detail.value })
   },
   onCarModelInput(e) {
     const profile = storage.getUserProfile()
@@ -63,7 +50,6 @@ Page({
     const value = e.detail.value
     if (!value || value.length === 0) return
 
-    // 去掉省份的"省"/"市"后缀供 API 使用
     const province = value[0].replace(/[省市]$/, '')
     const regionFull = value.join(' ')
 

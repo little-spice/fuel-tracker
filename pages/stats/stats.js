@@ -46,7 +46,20 @@ Page({
       totalMileage = sorted[sorted.length - 1].mileage - sorted[0].mileage
     }
 
-    // ===== 锚点区间计算 =====
+    // ===== 月度加油金额汇总 =====
+    const monthlyMap = {}
+    records.forEach(r => {
+      if (!r.date) return
+      const monthKey = r.date.slice(0, 7) // YYYY-MM
+      if (!monthlyMap[monthKey]) {
+        monthlyMap[monthKey] = { month: monthKey, amount: 0, count: 0 }
+      }
+      monthlyMap[monthKey].amount += Number(r.amount) || 0
+      monthlyMap[monthKey].count++
+    })
+    const monthlyData = Object.values(monthlyMap).sort((a, b) => a.month.localeCompare(b.month))
+
+    // ===== 锚点区间计算（保留给油耗/油费卡片用）=====
     const allAnchors = sorted.filter(r => r.isFullTank || r.isLowFuelLight)
 
     const buildIntervals = (anchorType) => {
@@ -65,7 +78,6 @@ Page({
         let fuelAmount = null
         const isFull = anchorType === 'full'
 
-        // 加满→加满：用第二次的数据；亮灯→亮灯：用第一次的数据
         if (isFull) {
           if (curr.liters !== null && Number(curr.liters) > 0) fuelLiters = Number(curr.liters)
           fuelAmount = Number(curr.amount) || null
@@ -76,7 +88,6 @@ Page({
 
         let tag = isFull ? '加满→加满' : '亮灯→亮灯'
 
-        // 退化：累加区间内所有升数和金额
         if (fuelLiters === null || fuelLiters <= 0 || fuelAmount === null || fuelAmount <= 0) {
           const prevIdx = sorted.findIndex(r => r.id === prev.id)
           const currIdx = sorted.findIndex(r => r.id === curr.id)
@@ -115,7 +126,6 @@ Page({
     const fullIntervals = buildIntervals('full')
     const lightIntervals = buildIntervals('light')
 
-    // 合并去重
     const intervalMap = {}
     for (const iv of [...fullIntervals, ...lightIntervals]) {
       const key = iv.date
@@ -181,23 +191,23 @@ Page({
       totalMileage: String(totalMileage),
       recordCount: records.length,
       gradeStats,
-      hasChartData: intervals.length >= 1,
+      hasChartData: monthlyData.length >= 1,
       latestConsumption,
       latestCostPerKm
     })
 
-    if (intervals.length >= 1) {
-      this.intervals = intervals
-      this.drawChart(intervals)
+    if (monthlyData.length >= 1) {
+      this.monthlyData = monthlyData
+      this.drawChart(monthlyData)
     }
   },
-  drawChart(intervals) {
+  drawChart(monthlyData) {
     const query = wx.createSelectorQuery().in(this)
-    query.select('#consumptionChart')
+    query.select('#monthlyChart')
       .fields({ node: true, size: true })
       .exec((res) => {
         if (!res[0] || !res[0].node) {
-          setTimeout(() => this.drawChart(intervals), 200)
+          setTimeout(() => this.drawChart(monthlyData), 200)
           return
         }
         const canvas = res[0].node
@@ -209,58 +219,43 @@ Page({
         canvas.height = height * dpr
         ctx.scale(dpr, dpr)
 
-        const points = intervals.map(iv => ({
-          date: iv.date,
-          consumption: iv.consumption,
-          label: iv.tag
+        const data = monthlyData.map(m => ({
+          label: m.month.slice(5), // MM
+          value: m.amount
         }))
 
-        const drawPoints = points.length === 1
-          ? [{ ...points[0] }, { ...points[0], date: points[0].date }]
-          : points
-
-        const pad = { top: 30, right: 30, bottom: 60, left: 50 }
+        const pad = { top: 30, right: 30, bottom: 50, left: 58 }
         const plotW = width - pad.left - pad.right
         const plotH = height - pad.top - pad.bottom
 
-        const vals = drawPoints.map(p => p.consumption)
-        const rangePad = Math.max(0.5, (Math.max(...vals) - Math.min(...vals)) * 0.3)
-        const minV = Math.max(0, Math.floor(Math.min(...vals) - rangePad))
-        const maxV = Math.ceil(Math.max(...vals) + rangePad)
-        const range = maxV - minV || 1
+        const vals = data.map(d => d.value)
+        const maxV = Math.ceil(Math.max(...vals) * 1.15)
+        const minV = 0
 
-        const toX = (i) => pad.left + (i / (drawPoints.length - 1)) * plotW
-        const toY = (v) => pad.top + plotH - ((v - minV) / range) * plotH
+        const barGap = 12
+        const barCount = data.length
+        const barW = barCount > 1 ? Math.min(40, (plotW - barGap * (barCount - 1)) / barCount) : 48
+        const totalBarsW = barW * barCount + barGap * (barCount - 1)
+        const offsetX = (plotW - totalBarsW) / 2
 
         ctx.clearRect(0, 0, width, height)
-        ctx.fillStyle = '#fafafa'
+        ctx.fillStyle = '#fafbfc'
         ctx.fillRect(0, 0, width, height)
 
-        ctx.strokeStyle = '#eee'
+        // 网格线
+        const gridLines = 4
+        ctx.strokeStyle = '#e8ecf1'
         ctx.lineWidth = 0.5
-        for (let k = 0; k <= 4; k++) {
-          const y = pad.top + (k / 4) * plotH
-          ctx.beginPath(); ctx.moveTo(pad.left, y); ctx.lineTo(pad.left + plotW, y); ctx.stroke()
-        }
-
-        if (intervals.length > 1) {
-          const avgVal = intervals.reduce((s, iv) => s + iv.consumption, 0) / intervals.length
-          const avgY = toY(avgVal)
-          ctx.strokeStyle = '#e94560'
-          ctx.lineWidth = 1
-          ctx.setLineDash([6, 4])
+        for (let k = 0; k <= gridLines; k++) {
+          const y = pad.top + (k / gridLines) * plotH
           ctx.beginPath()
-          ctx.moveTo(pad.left, avgY)
-          ctx.lineTo(pad.left + plotW, avgY)
+          ctx.moveTo(pad.left, y)
+          ctx.lineTo(pad.left + plotW, y)
           ctx.stroke()
-          ctx.setLineDash([])
-          ctx.fillStyle = '#e94560'
-          ctx.font = '10px sans-serif'
-          ctx.textAlign = 'left'
-          ctx.fillText('均值 ' + avgVal.toFixed(2), pad.left + 6, avgY - 8)
         }
 
-        ctx.strokeStyle = '#ddd'
+        // 轴线
+        ctx.strokeStyle = '#d0d5dd'
         ctx.lineWidth = 1
         ctx.beginPath()
         ctx.moveTo(pad.left, pad.top)
@@ -268,71 +263,65 @@ Page({
         ctx.lineTo(pad.left + plotW, pad.top + plotH)
         ctx.stroke()
 
-        ctx.fillStyle = '#bbb'
+        // Y轴标签
+        ctx.fillStyle = '#98a2b3'
         ctx.font = '10px sans-serif'
         ctx.textAlign = 'right'
-        for (let k = 0; k <= 4; k++) {
-          const v = minV + (k / 4) * range
-          const y = pad.top + plotH - (k / 4) * plotH
-          ctx.fillText(v.toFixed(1), pad.left - 6, y + 3)
+        for (let k = 0; k <= gridLines; k++) {
+          const v = (maxV / gridLines) * k
+          const y = pad.top + plotH - (k / gridLines) * plotH
+          ctx.fillText('¥' + v.toFixed(0), pad.left - 8, y + 4)
         }
+
+        // Y轴标题
         ctx.save()
-        ctx.translate(10, pad.top + plotH / 2)
+        ctx.translate(14, pad.top + plotH / 2)
         ctx.rotate(-Math.PI / 2)
         ctx.textAlign = 'center'
-        ctx.fillStyle = '#bbb'
+        ctx.fillStyle = '#98a2b3'
         ctx.font = '10px sans-serif'
-        ctx.fillText('L/100km', 0, 0)
+        ctx.fillText('金额', 0, 0)
         ctx.restore()
 
-        ctx.textAlign = 'center'
-        ctx.fillStyle = '#bbb'
-        ctx.font = '10px sans-serif'
-        for (let k = 0; k < drawPoints.length; k++) {
-          const label = points.length === 1 && k === 1
-            ? points[0].date.slice(5)
-            : drawPoints[k].date.slice(5)
-          ctx.fillText(label, toX(k), pad.top + plotH + 18)
-          if (points.length > 1 || k === 0) {
-            const pt = points.length === 1 ? points[0] : points[k]
-            ctx.fillStyle = '#ddd'
-            ctx.font = '9px sans-serif'
-            ctx.fillText(pt.label, toX(k), pad.top + plotH + 33)
-            ctx.fillStyle = '#bbb'
-            ctx.font = '10px sans-serif'
-          }
-        }
+        // 柱状图
+        data.forEach((d, i) => {
+          const x = pad.left + offsetX + i * (barW + barGap)
+          const barH = (d.value / maxV) * plotH
+          const y = pad.top + plotH - barH
 
-        ctx.beginPath()
-        ctx.moveTo(toX(0), pad.top + plotH)
-        drawPoints.forEach((p, idx) => ctx.lineTo(toX(idx), toY(p.consumption)))
-        ctx.lineTo(toX(drawPoints.length - 1), pad.top + plotH)
-        ctx.closePath()
-        const gradient = ctx.createLinearGradient(0, pad.top, 0, pad.top + plotH)
-        gradient.addColorStop(0, 'rgba(233,69,96,0.18)')
-        gradient.addColorStop(1, 'rgba(233,69,96,0.01)')
-        ctx.fillStyle = gradient
-        ctx.fill()
+          // 渐变柱
+          const gradient = ctx.createLinearGradient(x, y, x, pad.top + plotH)
+          gradient.addColorStop(0, '#e94560')
+          gradient.addColorStop(0.4, '#ed6b7e')
+          gradient.addColorStop(1, '#f5a0ad')
+          ctx.fillStyle = gradient
 
-        ctx.strokeStyle = '#e94560'
-        ctx.lineWidth = 2.5
-        ctx.lineJoin = 'round'
-        ctx.beginPath()
-        drawPoints.forEach((p, idx) => {
-          if (idx === 0) ctx.moveTo(toX(idx), toY(p.consumption))
-          else ctx.lineTo(toX(idx), toY(p.consumption))
-        })
-        ctx.stroke()
-
-        drawPoints.forEach((p, idx) => {
-          if (points.length === 1 && idx === 1) return
+          // 圆角矩形
+          const r = 4
           ctx.beginPath()
-          ctx.arc(toX(idx), toY(p.consumption), 4, 0, Math.PI * 2)
-          ctx.fillStyle = '#fff'
+          ctx.moveTo(x + r, y)
+          ctx.lineTo(x + barW - r, y)
+          ctx.arcTo(x + barW, y, x + barW, y + r, r)
+          ctx.lineTo(x + barW, pad.top + plotH)
+          ctx.lineTo(x, pad.top + plotH)
+          ctx.lineTo(x, y + r)
+          ctx.arcTo(x, y, x + r, y, r)
           ctx.fill()
-          ctx.strokeStyle = '#e94560'
-          ctx.lineWidth = 2
-          ctx.stroke()
+
+          // 柱顶金额
+          ctx.fillStyle = '#333'
+          ctx.font = 'bold 11px sans-serif'
+          ctx.textAlign = 'center'
+          ctx.fillText('¥' + d.value, x + barW / 2, y - 8)
+        })
+
+        // X轴标签
+        ctx.fillStyle = '#98a2b3'
+        ctx.font = '10px sans-serif'
+        ctx.textAlign = 'center'
+        data.forEach((d, i) => {
+          const x = pad.left + offsetX + i * (barW + barGap) + barW / 2
+          ctx.fillText(d.label + '月', x, pad.top + plotH + 20)
         })
       })
   }

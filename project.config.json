@@ -45,12 +45,12 @@
   },
   "compileType": "miniprogram",
   "libVersion": "3.6.0",
-  "appid": "wxd1a0b2e6ad89d926",
   "projectname": "fuel-tracker",
   "condition": {},
   "editorSetting": {
     "tabIndent": "insertSpaces",
     "tabSize": 2
   },
-  "simulatorPluginLibVersion": {}
+  "simulatorPluginLibVersion": {},
+  "cloudfunctionRoot": "cloudfunctions/"
 }

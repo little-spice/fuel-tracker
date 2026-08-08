@@ -1,4 +1,5 @@
 const storage = require('../../utils/storage')
+const carData = require('../../utils/carData')
 
 Page({
   data: {
@@ -11,7 +12,10 @@ Page({
       defaultFuelGrade: ''
     },
     fuelGrades: ['92', '95', '98'],
-    gradeIndex: -1
+    gradeIndex: -1,
+    carData: carData,
+    carColumns: [carData.map(b => b.brand), []],
+    carPickerIndex: [0, 0]
   },
   onShow() {
     this.loadProfile()
@@ -22,6 +26,21 @@ Page({
     const gradeIndex = profile.defaultFuelGrade
       ? this.data.fuelGrades.indexOf(profile.defaultFuelGrade)
       : -1
+
+    // 初始化车型选择器，匹配已保存的车型
+    let carPickerIndex = [0, 0]
+    let carColumns = [carData.map(b => b.brand), carData[0].models]
+    if (profile.carModel) {
+      for (let i = 0; i < carData.length; i++) {
+        const mIdx = carData[i].models.indexOf(profile.carModel)
+        if (mIdx >= 0) {
+          carPickerIndex = [i, mIdx]
+          carColumns[1] = carData[i].models
+          break
+        }
+      }
+    }
+
     this.setData({
       avatarUrl: profile.avatarUrl || '',
       nickName: profile.nickName || '',
@@ -31,7 +50,9 @@ Page({
         region: profile.region || '',
         defaultFuelGrade: profile.defaultFuelGrade || ''
       },
-      gradeIndex: gradeIndex >= 0 ? gradeIndex : -1
+      gradeIndex: gradeIndex >= 0 ? gradeIndex : -1,
+      carPickerIndex: carPickerIndex,
+      carColumns: carColumns
     })
   },
   onNickNameInput(e) {
@@ -40,11 +61,47 @@ Page({
     storage.saveUserProfile(profile)
     this.setData({ nickName: e.detail.value })
   },
-  onCarModelInput(e) {
+  onCarColumnChange(e) {
+    // 滑动第一列品牌时，更新第二列车型列表
+    const column = e.detail.column
+    const value = e.detail.value
+    if (column === 0) {
+      const models = carData[value].models
+      this.setData({
+        carColumns: [this.data.carColumns[0], models]
+      })
+    }
+  },
+  onCarModelChange(e) {
+    const brandIdx = e.detail.value[0]
+    const modelIdx = e.detail.value[1]
+    const brand = carData[brandIdx].brand
+    const model = carData[brandIdx].models[modelIdx]
+
+    // 选了「自定义」时弹出输入框
+    if (model === '自定义') {
+      wx.showModal({
+        title: '输入车辆型号',
+        editable: true,
+        placeholderText: '如：卡罗拉 2023款',
+        success: (res) => {
+          if (res.confirm && res.content) {
+            const customModel = res.content.trim()
+            this.saveCarModel(brand + ' ' + customModel)
+          }
+        }
+      })
+      return
+    }
+
+    const fullModel = brand + ' ' + model
+    this.saveCarModel(fullModel)
+  },
+  saveCarModel(fullModel) {
     const profile = storage.getUserProfile()
-    profile.carModel = e.detail.value
+    profile.carModel = fullModel
     storage.saveUserProfile(profile)
-    this.setData({ 'profile.carModel': e.detail.value })
+    this.setData({ 'profile.carModel': fullModel })
   },
   onRegionChange(e) {
     const value = e.detail.value

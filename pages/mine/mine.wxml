@@ -14,12 +14,17 @@
   <view class="info-card">
     <view class="form-group">
       <text class="form-label">车辆型号</text>
-      <input
-        class="form-input"
-        placeholder="如：卡罗拉 2023款"
-        value="{{profile.carModel}}"
-        bindblur="onCarModelInput"
-      />
+      <picker
+        mode="multiSelector"
+        range="{{carColumns}}"
+        value="{{carPickerIndex}}"
+        bindchange="onCarModelChange"
+        bindcolumnchange="onCarColumnChange"
+      >
+        <view class="form-picker">
+          {{profile.carModel || '请选择车辆型号'}}
+        </view>
+      </picker>
     </view>
     <view class="form-group">
       <text class="form-label">用车地区</text>

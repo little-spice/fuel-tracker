@@ -1,7 +1,11 @@
 {
   "description": "加油记录小程序",
   "packOptions": {
-    "ignore": [],
+    "ignore": [
+      { "type": "file", "value": ".gitignore" },
+      { "type": "folder", "value": ".git" },
+      { "type": "file", "value": ".DS_Store" }
+    ],
     "include": []
   },
   "setting": {

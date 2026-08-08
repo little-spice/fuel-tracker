@@ -17,8 +17,8 @@
           <text class="hero-item-lbl">累计加油量</text>
         </view>
         <view class="hero-item">
-          <text class="hero-item-val">{{avgPrice}}<text class="hero-item-unit"> 元/L</text></text>
-          <text class="hero-item-lbl">平均油价</text>
+          <text class="hero-item-val">{{avgCostPerKm}}<text class="hero-item-unit" wx:if="{{avgCostPerKm !== '--'}}"> 元/km</text></text>
+          <text class="hero-item-lbl">每公里油费</text>
         </view>
         <view class="hero-item">
           <text class="hero-item-val">{{avgConsumption}}<text class="hero-item-unit" wx:if="{{avgConsumption !== '--'}}"> L/100km</text></text>

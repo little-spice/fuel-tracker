@@ -5,20 +5,21 @@ Page({
     records: [],
     totalAmount: '0',
     totalLiters: '0',
-    avgPrice: '0.00',
+    avgCostPerKm: '--',
     avgConsumption: '--',
     totalMileage: '0',
     recordCount: 0,
     gradeStats: [],
     hasChartData: false,
-    latestConsumption: '--'
+    latestConsumption: '--',
+    latestCostPerKm: '--'
   },
   onShow() {
     this.compute()
   },
   compute() {
     const records = storage.getAll()
-    // 修正旧版本数据：之前 liters 可能被存为字符串 '0.00' 或数字 0
+    // 修正旧版本数据
     records.forEach(r => {
       if (r.liters === '0.00' || r.liters === 0 || (r.liters !== null && Number(r.liters) <= 0)) {
         r.liters = null
@@ -34,11 +35,9 @@ Page({
 
     const totalAmount = records.reduce((s, r) => s + Number(r.amount), 0)
 
-    // 只统计有升数（填了单价）的记录
+    // 只统计有升数的记录
     const priced = records.filter(r => r.liters !== null && Number(r.liters) > 0)
     const totalLiters = priced.reduce((s, r) => s + Number(r.liters), 0)
-    const pricedAmount = priced.reduce((s, r) => s + Number(r.amount), 0)
-    const avgPrice = totalLiters > 0 ? (pricedAmount / totalLiters).toFixed(2) : '--'
 
     // 按里程排序
     const sorted = [...records].filter(r => r.mileage > 0).sort((a, b) => a.mileage - b.mileage)
@@ -47,12 +46,9 @@ Page({
       totalMileage = sorted[sorted.length - 1].mileage - sorted[0].mileage
     }
 
-    // ===== 小熊油耗标准算法 =====
-    // 锚点：标记了「加满」或「亮灯」的记录
+    // ===== 锚点区间计算 =====
     const allAnchors = sorted.filter(r => r.isFullTank || r.isLowFuelLight)
 
-    // 按锚点类型分别构建区间——加满和亮灯各自独立配对，
-    // 这样中间夹着不同类型锚点时也能正确匹配（如 加满A→亮灯B→加满C 能配对 A→C）
     const buildIntervals = (anchorType) => {
       const typedAnchors = allAnchors.filter(r =>
         anchorType === 'full' ? r.isFullTank : r.isLowFuelLight
@@ -66,40 +62,50 @@ Page({
         if (kmDiff <= 0) continue
 
         let fuelLiters = null
+        let fuelAmount = null
         const isFull = anchorType === 'full'
 
-        // 算法1（加满→加满）：油耗 = 第二次加油量 / 里程差 × 100
-        // 算法2（亮灯→亮灯）：油耗 = 第一次加油量 / 里程差 × 100
-        if (isFull && curr.liters !== null && Number(curr.liters) > 0) {
-          fuelLiters = Number(curr.liters)
-        } else if (!isFull && prev.liters !== null && Number(prev.liters) > 0) {
-          fuelLiters = Number(prev.liters)
+        // 加满→加满：用第二次的数据；亮灯→亮灯：用第一次的数据
+        if (isFull) {
+          if (curr.liters !== null && Number(curr.liters) > 0) fuelLiters = Number(curr.liters)
+          fuelAmount = Number(curr.amount) || null
+        } else {
+          if (prev.liters !== null && Number(prev.liters) > 0) fuelLiters = Number(prev.liters)
+          fuelAmount = Number(prev.amount) || null
         }
 
         let tag = isFull ? '加满→加满' : '亮灯→亮灯'
 
-        // 如果直接用算法拿不到升数，退化为阶段油耗：累加区间内所有升数
-        if (fuelLiters === null || fuelLiters <= 0) {
+        // 退化：累加区间内所有升数和金额
+        if (fuelLiters === null || fuelLiters <= 0 || fuelAmount === null || fuelAmount <= 0) {
           const prevIdx = sorted.findIndex(r => r.id === prev.id)
           const currIdx = sorted.findIndex(r => r.id === curr.id)
           if (prevIdx >= 0 && currIdx >= 0) {
+            let sumL = 0, sumA = 0
             for (let j = prevIdx; j <= currIdx; j++) {
-              if (sorted[j].liters !== null && Number(sorted[j].liters) > 0) {
-                fuelLiters = (fuelLiters || 0) + Number(sorted[j].liters)
-              }
+              const l = sorted[j].liters !== null ? Number(sorted[j].liters) : 0
+              const a = Number(sorted[j].amount) || 0
+              if (l > 0) sumL += l
+              if (a > 0) sumA += a
             }
+            if (fuelLiters === null || fuelLiters <= 0) fuelLiters = sumL > 0 ? sumL : null
+            if (fuelAmount === null || fuelAmount <= 0) fuelAmount = sumA > 0 ? sumA : null
           }
           tag += '(阶段)'
         }
 
-        if (fuelLiters === null || fuelLiters <= 0) continue
+        if ((fuelLiters === null || fuelLiters <= 0) && (fuelAmount === null || fuelAmount <= 0)) continue
 
-        const consumption = (fuelLiters / kmDiff) * 100
+        const consumption = fuelLiters !== null && fuelLiters > 0 ? (fuelLiters / kmDiff) * 100 : null
+        const costPerKm = fuelAmount !== null && fuelAmount > 0 ? fuelAmount / kmDiff : null
+
         result.push({
           date: curr.date,
           consumption,
+          costPerKm,
           kmDiff,
-          sumLiters: fuelLiters.toFixed(1),
+          sumLiters: fuelLiters !== null ? fuelLiters.toFixed(1) : '--',
+          sumAmount: fuelAmount !== null ? fuelAmount.toFixed(0) : '--',
           tag
         })
       }
@@ -109,7 +115,7 @@ Page({
     const fullIntervals = buildIntervals('full')
     const lightIntervals = buildIntervals('light')
 
-    // 合并并去重：同一结束日期优先非阶段结果，再优先加满→加满
+    // 合并去重
     const intervalMap = {}
     for (const iv of [...fullIntervals, ...lightIntervals]) {
       const key = iv.date
@@ -124,14 +130,26 @@ Page({
         else if (!existingIsStage && !ivIsStage && iv.tag.includes('加满')) intervalMap[key] = iv
       }
     }
-    const intervals = [...Object.values(intervalMap)].sort((a, b) => a.date.localeCompare(b.date))
+    const intervals = Object.values(intervalMap).sort((a, b) => a.date.localeCompare(b.date))
 
     let avgConsumption = '--'
     let latestConsumption = '--'
-    if (intervals.length > 0) {
-      const avg = intervals.reduce((s, iv) => s + iv.consumption, 0) / intervals.length
+    let avgCostPerKm = '--'
+    let latestCostPerKm = '--'
+
+    const hasConsumption = intervals.filter(iv => iv.consumption !== null)
+    const hasCost = intervals.filter(iv => iv.costPerKm !== null)
+
+    if (hasConsumption.length > 0) {
+      const avg = hasConsumption.reduce((s, iv) => s + iv.consumption, 0) / hasConsumption.length
       avgConsumption = avg.toFixed(2)
-      latestConsumption = intervals[intervals.length - 1].consumption.toFixed(2)
+      latestConsumption = hasConsumption[hasConsumption.length - 1].consumption.toFixed(2)
+    }
+
+    if (hasCost.length > 0) {
+      const avg = hasCost.reduce((s, iv) => s + iv.costPerKm, 0) / hasCost.length
+      avgCostPerKm = avg.toFixed(2)
+      latestCostPerKm = hasCost[hasCost.length - 1].costPerKm.toFixed(2)
     }
 
     // 标号分布
@@ -158,13 +176,14 @@ Page({
       records,
       totalAmount: totalAmount.toFixed(0),
       totalLiters: totalLiters.toFixed(1),
-      avgPrice,
+      avgCostPerKm,
       avgConsumption,
       totalMileage: String(totalMileage),
       recordCount: records.length,
       gradeStats,
       hasChartData: intervals.length >= 1,
-      latestConsumption
+      latestConsumption,
+      latestCostPerKm
     })
 
     if (intervals.length >= 1) {

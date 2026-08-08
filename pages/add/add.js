@@ -67,18 +67,12 @@ Page({
   },
   async onFetchPrice() {
     const profile = storage.getUserProfile()
-    if (!profile.apiId || !profile.apiKey) {
-      wx.showModal({
-        title: '未配置 API',
-        content: '请先在「我的」页面配置 apihz.cn 的开发者 ID 和通讯秘钥。',
-        showCancel: false
-      })
-      return
-    }
-    if (!profile.region) {
+    const province = profile.region || ''
+
+    if (!province) {
       wx.showModal({
         title: '未设置地区',
-        content: '请先在「我的」页面设置用车地区（省份名）。',
+        content: '请先在「我的」页面设置用车地区。',
         showCancel: false
       })
       return
@@ -86,7 +80,7 @@ Page({
 
     this.setData({ fetchingPrice: true })
 
-    const result = await oilPrice.fetchOilPrice(profile.region)
+    const result = await oilPrice.fetchOilPrice(province)
     this.setData({ fetchingPrice: false })
 
     if (!result.success) {
@@ -104,7 +98,7 @@ Page({
 
     this.setData({
       'form.price': String(price),
-      priceDate: this.data.form.date
+      priceDate: date
     })
     this.calcPreview()
     wx.showToast({ title: grade + '# ' + price + '元/L（调价日 ' + date + '）', icon: 'success', duration: 2500 })

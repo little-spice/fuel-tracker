@@ -2,9 +2,8 @@ const storage = require('./storage')
 
 // apihz.cn 油价 API 端点（多个备用）
 const API_ENDPOINTS = [
-  'http://101.35.2.25/api/jinrong/youjia.php',
-  'http://124.222.204.22/api/jinrong/youjia.php',
-  'http://101.34.207.105/api/jinrong/youjia.php'
+  'https://api.apihz.cn/api/jinrong/youjia.php',
+  'https://www.apihz.cn/api/jinrong/youjia.php'
 ]
 
 /**

@@ -6,8 +6,19 @@ Page({
     totalAmount: '0',
     totalLiters: '0'
   },
+  _synced: false,
   onShow() {
     this.loadRecords()
+    if (!this._synced) {
+      this._synced = true
+      this.syncCloud()
+    }
+  },
+  async syncCloud() {
+    const result = await storage.syncFromCloud()
+    if (result.records > 0) {
+      this.loadRecords()
+    }
   },
   loadRecords() {
     const records = storage.getAll()

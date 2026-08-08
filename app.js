@@ -1,16 +1,26 @@
+const config = require('./config')
+
 App({
   onLaunch() {
-    // 静默登录：仅获取临时 code，无需用户授权弹窗
-    wx.login({
-      success: (res) => {
-        if (res.code) {
-          // code 仅用于标记本次会话，不做后端换取 openid
-          this.globalData.loginCode = res.code
-        }
-      }
+    this.initCloud()
+  },
+  initCloud() {
+    if (!config.cloudEnvId) {
+      console.warn('未配置云开发环境 ID，跳过云同步')
+      return
+    }
+    if (!wx.cloud) {
+      console.warn('当前基础库不支持云开发')
+      return
+    }
+    wx.cloud.init({
+      env: config.cloudEnvId,
+      traceUser: true
     })
+    this.globalData.cloudReady = true
   },
   globalData: {
-    loginCode: ''
+    cloudReady: false,
+    openid: ''
   }
 })

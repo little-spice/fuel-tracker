@@ -1,6 +1,8 @@
+const config = require('../config')
+const cloudSync = require('./cloudSync')
+
 const STORAGE_KEY = 'fuel_records'
 const USER_KEY = 'fuel_user_profile'
-const config = require('../config')
 
 function getAll() {
   return wx.getStorageSync(STORAGE_KEY) || []
@@ -14,10 +16,12 @@ function add(record) {
   const records = getAll()
   record.id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6)
   record.createTime = new Date().toISOString()
-  // 无单价时不存储升数，避免 0 值污染油耗计算
   record.liters = record.price > 0 ? Number((record.amount / record.price).toFixed(2)) : null
   records.unshift(record)
   saveAll(records)
+
+  // 异步推送到云端
+  cloudSync.pushRecord(record)
   return record
 }
 
@@ -32,12 +36,18 @@ function update(id, data) {
   }
   records[idx] = { ...records[idx], ...data }
   saveAll(records)
+
+  // 异步推送到云端
+  cloudSync.pushRecord(records[idx])
   return records[idx]
 }
 
 function remove(id) {
   const records = getAll().filter(r => r.id !== id)
   saveAll(records)
+
+  // 异步从云端删除
+  cloudSync.deleteRecord(id)
   return records
 }
 
@@ -47,7 +57,6 @@ function getById(id) {
 
 function getUserProfile() {
   const saved = wx.getStorageSync(USER_KEY) || {}
-  // 从本地 config.js 合并默认值（不覆盖已保存的值）
   if (!saved.apiId && config.apiId) saved.apiId = config.apiId
   if (!saved.apiKey && config.apiKey) saved.apiKey = config.apiKey
   if (!saved.region && config.defaultRegion) saved.region = config.defaultRegion
@@ -56,6 +65,83 @@ function getUserProfile() {
 
 function saveUserProfile(profile) {
   wx.setStorageSync(USER_KEY, profile)
+  // 异步推送到云端（不上传敏感凭证）
+  const { apiId, apiKey, ...safeProfile } = profile
+  cloudSync.pushProfile(safeProfile)
+}
+
+/**
+ * 从云端拉取数据并合并到本地
+ * 合并规则：云端有而本地没有的记录 → 添加到本地
+ *           同名 localId → 以 updateTime 较新者为准
+ */
+async function syncFromCloud() {
+  const app = getApp()
+  if (!app || !app.globalData.cloudReady) return { records: 0, profile: false }
+
+  // 同步记录
+  const cloudRecords = await cloudSync.pullRecords()
+  let recordCount = 0
+  if (cloudRecords && cloudRecords.length > 0) {
+    const local = getAll()
+    const localMap = {}
+    local.forEach(r => { localMap[r.id] = r })
+
+    cloudRecords.forEach(cr => {
+      const localId = cr.localId
+      if (!localId) return
+      const localRecord = localMap[localId]
+      if (!localRecord) {
+        // 本地没有，添加
+        local.unshift({
+          id: localId,
+          date: cr.date,
+          fuelGrade: cr.fuelGrade || '',
+          mileage: cr.mileage || 0,
+          amount: cr.amount || 0,
+          price: cr.price,
+          liters: cr.liters,
+          isFullTank: cr.isFullTank,
+          isLowFuelLight: cr.isLowFuelLight,
+          createTime: cr.createTime
+        })
+        recordCount++
+      } else if (cr.updateTime > (localRecord.updateTime || localRecord.createTime || '')) {
+        // 云端更新
+        localRecord.date = cr.date
+        localRecord.fuelGrade = cr.fuelGrade
+        localRecord.mileage = cr.mileage
+        localRecord.amount = cr.amount
+        localRecord.price = cr.price
+        localRecord.liters = cr.liters
+        localRecord.isFullTank = cr.isFullTank
+        localRecord.isLowFuelLight = cr.isLowFuelLight
+        recordCount++
+      }
+    })
+    saveAll(local)
+  }
+
+  // 同步配置
+  let profileSynced = false
+  const cloudProfile = await cloudSync.pullProfile()
+  if (cloudProfile) {
+    const local = getUserProfile()
+    const cloudUpdate = cloudProfile.updateTime || ''
+    const localUpdate = local.updateTime || ''
+    if (cloudUpdate > localUpdate) {
+      local.nickName = cloudProfile.nickName || local.nickName
+      local.carModel = cloudProfile.carModel || local.carModel
+      local.region = cloudProfile.region || local.region
+      local.regionFull = cloudProfile.regionFull || local.regionFull
+      local.defaultFuelGrade = cloudProfile.defaultFuelGrade || local.defaultFuelGrade
+      local.updateTime = cloudUpdate
+      wx.setStorageSync(USER_KEY, local)
+      profileSynced = true
+    }
+  }
+
+  return { records: recordCount, profile: profileSynced }
 }
 
 module.exports = {
@@ -66,5 +152,6 @@ module.exports = {
   remove,
   getById,
   getUserProfile,
-  saveUserProfile
+  saveUserProfile,
+  syncFromCloud
 }

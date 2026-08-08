@@ -1,8 +1,11 @@
 const config = require('./config')
 
 App({
-  onLaunch() {
-    this.initCloud()
+  async onLaunch() {
+    await this.initCloud()
+    if (this.globalData.cloudReady) {
+      await this.fetchOpenId()
+    }
   },
   initCloud() {
     if (!config.cloudEnvId) {
@@ -18,6 +21,16 @@ App({
       traceUser: true
     })
     this.globalData.cloudReady = true
+  },
+  async fetchOpenId() {
+    try {
+      const res = await wx.cloud.callFunction({ name: 'getOpenId' })
+      if (res.result && res.result.openid) {
+        this.globalData.openid = res.result.openid
+      }
+    } catch (e) {
+      console.warn('获取 openid 失败:', e)
+    }
   },
   globalData: {
     cloudReady: false,

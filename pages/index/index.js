@@ -6,13 +6,9 @@ Page({
     totalAmount: '0',
     totalLiters: '0'
   },
-  _synced: false,
   onShow() {
     this.loadRecords()
-    if (!this._synced) {
-      this._synced = true
-      this.syncCloud()
-    }
+    this.syncCloud()
   },
   async syncCloud() {
     const result = await storage.syncFromCloud()

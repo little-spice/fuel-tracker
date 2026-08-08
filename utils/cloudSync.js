@@ -3,14 +3,21 @@ const app = getApp()
 const COLLECTION_RECORDS = 'fuel_records'
 const COLLECTION_PROFILE = 'user_profile'
 
+function getOpenid() {
+  return (app && app.globalData && app.globalData.openid) || ''
+}
+
 /**
- * 从云端拉取加油记录，与本地合并（云端数据优先）
+ * 从云端拉取加油记录，与本地合并
+ * 注意：需在云开发控制台将 fuel_records 集合权限设为「仅创建者可读写」
  */
 async function pullRecords() {
   if (!app.globalData.cloudReady) return null
   try {
     const db = wx.cloud.database()
-    const res = await db.collection(COLLECTION_RECORDS).get()
+    const res = await db.collection(COLLECTION_RECORDS)
+      .where({ _openid: getOpenid() })
+      .get()
     return res.data || []
   } catch (e) {
     console.warn('云同步拉取记录失败:', e)
@@ -19,18 +26,19 @@ async function pullRecords() {
 }
 
 /**
- * 将单条记录推送到云端（存在则更新，不存在则新增）
+ * 将单条记录推送到云端
  */
 async function pushRecord(record) {
   if (!app.globalData.cloudReady) return false
+  const openid = getOpenid()
   try {
     const db = wx.cloud.database()
-    // 检查是否已存在
     const exist = await db.collection(COLLECTION_RECORDS)
-      .where({ localId: record.id })
+      .where({ localId: record.id, _openid: openid })
       .get()
 
     const cloudRecord = {
+      _openid: openid,
       localId: record.id,
       date: record.date,
       fuelGrade: record.fuelGrade || '',
@@ -63,10 +71,11 @@ async function pushRecord(record) {
  */
 async function deleteRecord(localId) {
   if (!app.globalData.cloudReady) return false
+  const openid = getOpenid()
   try {
     const db = wx.cloud.database()
     const exist = await db.collection(COLLECTION_RECORDS)
-      .where({ localId })
+      .where({ localId, _openid: openid })
       .get()
     if (exist.data.length > 0) {
       await db.collection(COLLECTION_RECORDS).doc(exist.data[0]._id).remove()
@@ -83,9 +92,12 @@ async function deleteRecord(localId) {
  */
 async function pullProfile() {
   if (!app.globalData.cloudReady) return null
+  const openid = getOpenid()
   try {
     const db = wx.cloud.database()
-    const res = await db.collection(COLLECTION_PROFILE).get()
+    const res = await db.collection(COLLECTION_PROFILE)
+      .where({ _openid: openid })
+      .get()
     return res.data.length > 0 ? res.data[0] : null
   } catch (e) {
     console.warn('云同步拉取配置失败:', e)
@@ -98,9 +110,11 @@ async function pullProfile() {
  */
 async function pushProfile(profile) {
   if (!app.globalData.cloudReady) return false
+  const openid = getOpenid()
   try {
     const db = wx.cloud.database()
     const data = {
+      _openid: openid,
       nickName: profile.nickName || '',
       carModel: profile.carModel || '',
       region: profile.region || '',
@@ -109,7 +123,9 @@ async function pushProfile(profile) {
       updateTime: new Date().toISOString()
     }
 
-    const exist = await db.collection(COLLECTION_PROFILE).get()
+    const exist = await db.collection(COLLECTION_PROFILE)
+      .where({ _openid: openid })
+      .get()
     if (exist.data.length > 0) {
       await db.collection(COLLECTION_PROFILE)
         .doc(exist.data[0]._id)

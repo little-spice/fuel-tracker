@@ -133,7 +133,7 @@ Page({
       this.setData({ litersPreview: '--' })
     }
   },
-  onSubmit() {
+  async onSubmit() {
     const { date, fuelGrade, mileage, amount, price } = this.data.form
     if (!date) return wx.showToast({ title: '请选择日期', icon: 'none' })
     if (!amount || Number(amount) <= 0) return wx.showToast({ title: '请输入加油金额', icon: 'none' })
@@ -149,11 +149,19 @@ Page({
     }
 
     if (this.data.isEdit) {
-      storage.update(this.data.editId, data)
-      wx.showToast({ title: '已更新', icon: 'success' })
+      const result = await storage.update(this.data.editId, data)
+      if (result && result.cloudError) {
+        wx.showToast({ title: '本地已更新，云端失败: ' + result.cloudError, icon: 'none', duration: 3000 })
+      } else {
+        wx.showToast({ title: '已更新', icon: 'success' })
+      }
     } else {
-      storage.add(data)
-      wx.showToast({ title: '已记录', icon: 'success' })
+      const result = await storage.add(data)
+      if (result && result.cloudError) {
+        wx.showToast({ title: '本地已记录，云端失败: ' + result.cloudError, icon: 'none', duration: 3000 })
+      } else {
+        wx.showToast({ title: '已记录', icon: 'success' })
+      }
     }
 
     setTimeout(() => wx.navigateBack(), 800)

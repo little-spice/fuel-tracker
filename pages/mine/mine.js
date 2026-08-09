@@ -1,5 +1,6 @@
 const storage = require('../../utils/storage')
 const carData = require('../../utils/carData')
+const cloudSync = require('../../utils/cloudSync')
 
 Page({
   data: {
@@ -15,7 +16,10 @@ Page({
     gradeIndex: -1,
     carData: carData,
     carColumns: [carData.map(b => b.brand), []],
-    carPickerIndex: [0, 0]
+    carPickerIndex: [0, 0],
+    showFeedback: false,
+    feedbackText: '',
+    canSubmit: false
   },
   onShow() {
     this.loadProfile()
@@ -130,16 +134,30 @@ Page({
     })
   },
   onClearProfile() {
-    wx.showModal({
-      title: '清除信息',
-      content: '确定要清除所有个人信息吗？',
-      confirmColor: '#e94560',
+    wx.showActionSheet({
+      itemList: ['仅清除个人资料', '清除全部数据（资料+加油记录）'],
       success: (res) => {
-        if (res.confirm) {
+        if (res.tapIndex === 0) {
           storage.saveUserProfile({})
           this.loadProfile()
-          wx.showToast({ title: '已清除', icon: 'none' })
+          wx.showToast({ title: '资料已清除', icon: 'none' })
+        } else if (res.tapIndex === 1) {
+          wx.showModal({
+            title: '确认全部清除',
+            content: '将删除所有加油记录和云端数据，不可恢复。确定继续？',
+            confirmText: '确认删除',
+            cancelText: '取消',
+            confirmColor: '#e94560',
+            success: (modalRes) => {
+              if (modalRes.confirm) {
+                storage.clearAll()
+                this.loadProfile()
+                wx.showToast({ title: '已全部清除', icon: 'none' })
+              }
+            }
+          })
         }
+        // tapIndex 不匹配或点蒙层取消，什么都不做
       }
     })
   },
@@ -153,11 +171,42 @@ Page({
         + '• 加油记录：日期、金额、里程、油号、油价等数据（由您主动录入）\n\n'
         + '所有数据存储于微信云开发数据库，仅您本人可访问。'
         + '我们不会将您的数据分享给任何第三方。\n\n'
-        + '如您不再使用，可在本页面底部「清除个人信息」，'
-        + '删除所有本地和云端数据。',
+        + '可通过本页面底部「清除个人信息」管理您的数据。',
       showCancel: false,
       confirmText: '我知道了',
       confirmColor: '#1a1a2e'
     })
+  },
+  onToggleFeedback() {
+    this.setData({ showFeedback: !this.data.showFeedback, feedbackText: '' })
+  },
+  onFeedbackInput(e) {
+    const val = e.detail.value
+    this.setData({
+      feedbackText: val,
+      canSubmit: val.trim().length > 0
+    })
+  },
+  async onSubmitFeedback() {
+    const text = this.data.feedbackText.trim()
+    if (!text) return
+
+    const app = getApp()
+    if (!app.globalData.cloudReady) {
+      wx.showToast({ title: '云环境未就绪，请重试', icon: 'none' })
+      return
+    }
+
+    wx.showLoading({ title: '提交中…' })
+    const result = await cloudSync.pushFeedback(text)
+    wx.hideLoading()
+    if (result === true) {
+      wx.showToast({ title: '感谢反馈！', icon: 'success' })
+      this.setData({ showFeedback: false, feedbackText: '', canSubmit: false })
+    } else if (result && result.error) {
+      wx.showToast({ title: result.error, icon: 'none', duration: 2500 })
+    } else {
+      wx.showToast({ title: '提交失败，请先在云开发控制台创建 feedback 集合', icon: 'none', duration: 3000 })
+    }
   }
 })

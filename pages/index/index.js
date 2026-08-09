@@ -4,7 +4,7 @@ Page({
   data: {
     records: [],
     totalAmount: '0',
-    totalLiters: '0'
+    totalMileage: 0
   },
   onShow() {
     this.loadRecords()
@@ -18,10 +18,31 @@ Page({
   },
   loadRecords() {
     const records = storage.getAll()
+    // 按日期倒序排列
+    records.sort((a, b) => (b.date || '').localeCompare(a.date || ''))
+
+    // 计算里程间隔（基于日期正序）
+    const ascRecords = [...records].reverse()  // 日期从早到晚
+    let prevMileage = 0
+    const intervalMap = {}
+    for (let i = 0; i < ascRecords.length; i++) {
+      const r = ascRecords[i]
+      if (r.mileage > 0) {
+        if (prevMileage > 0 && r.mileage > prevMileage) {
+          intervalMap[r.id] = r.mileage - prevMileage
+        }
+        prevMileage = r.mileage
+      }
+    }
+    // 将间隔挂到每条记录上
+    records.forEach(r => {
+      r._interval = intervalMap[r.id] || 0
+    })
+
     const totalAmount = records.reduce((s, r) => s + Number(r.amount), 0).toFixed(0)
-    const priced = records.filter(r => Number(r.price) > 0)
-    const totalLiters = priced.reduce((s, r) => s + Number(r.liters), 0).toFixed(1)
-    this.setData({ records, totalAmount, totalLiters })
+    // 总里程取最近一条
+    const totalMileage = records.length ? (records[0].mileage || 0) : 0
+    this.setData({ records, totalAmount, totalMileage })
   },
   onTapRecord(e) {
     const id = e.currentTarget.dataset.id

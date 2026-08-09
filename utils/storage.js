@@ -12,7 +12,7 @@ function saveAll(records) {
   wx.setStorageSync(STORAGE_KEY, records)
 }
 
-function add(record) {
+async function add(record) {
   const records = getAll()
   record.id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6)
   record.createTime = new Date().toISOString()
@@ -20,12 +20,16 @@ function add(record) {
   records.unshift(record)
   saveAll(records)
 
-  // 异步推送到云端
-  cloudSync.pushRecord(record)
+  // 推送到云端
+  const pushResult = await cloudSync.pushRecord(record).catch(e => ({ error: e.message || '未知错误' }))
+  if (pushResult && pushResult.error) {
+    console.error('[storage] add 云端推送失败:', pushResult.error)
+    record.cloudError = pushResult.error
+  }
   return record
 }
 
-function update(id, data) {
+async function update(id, data) {
   const records = getAll()
   const idx = records.findIndex(r => r.id === id)
   if (idx === -1) return null
@@ -37,8 +41,12 @@ function update(id, data) {
   records[idx] = { ...records[idx], ...data }
   saveAll(records)
 
-  // 异步推送到云端
-  cloudSync.pushRecord(records[idx])
+  // 推送到云端
+  const pushResult = await cloudSync.pushRecord(records[idx]).catch(e => ({ error: e.message || '未知错误' }))
+  if (pushResult && pushResult.error) {
+    console.error('[storage] update 云端推送失败:', pushResult.error)
+    records[idx].cloudError = pushResult.error
+  }
   return records[idx]
 }
 
@@ -47,7 +55,7 @@ function remove(id) {
   saveAll(records)
 
   // 异步从云端删除
-  cloudSync.deleteRecord(id)
+  cloudSync.deleteRecord(id).catch(e => console.warn('云端删除记录失败:', e))
   return records
 }
 
@@ -67,7 +75,17 @@ function saveUserProfile(profile) {
   wx.setStorageSync(USER_KEY, profile)
   // 异步推送到云端（不上传敏感凭证）
   const { apiId, apiKey, ...safeProfile } = profile
-  cloudSync.pushProfile(safeProfile)
+  cloudSync.pushProfile(safeProfile).catch(e => console.warn('云端推送配置失败:', e))
+}
+
+/**
+ * 清除所有数据：本地 + 云端（加油记录 + 个人资料）
+ */
+function clearAll() {
+  wx.removeStorageSync(STORAGE_KEY)
+  wx.removeStorageSync(USER_KEY)
+  cloudSync.clearAllRecords().catch(e => console.warn('云端清除记录失败:', e))
+  cloudSync.clearProfile().catch(e => console.warn('云端清除配置失败:', e))
 }
 
 /**
@@ -153,5 +171,6 @@ module.exports = {
   getById,
   getUserProfile,
   saveUserProfile,
-  syncFromCloud
+  syncFromCloud,
+  clearAll
 }

@@ -5,8 +5,8 @@
       <text class="summary-value">¥{{totalAmount}}</text>
     </view>
     <view class="summary-item">
-      <text class="summary-label">总升数</text>
-      <text class="summary-value">{{totalLiters}}L</text>
+      <text class="summary-label">总里程</text>
+      <text class="summary-value">{{totalMileage}}km</text>
     </view>
     <view class="summary-item">
       <text class="summary-label">记录数</text>
@@ -32,7 +32,7 @@
         <view class="fuel-badge">{{item.fuelGrade}}#</view>
         <text class="card-date">{{item.date}}</text>
         <view class="card-tags">
-          <text class="tag tag-full" wx:if="{{item.isFullTank}}">已加满</text>
+          <text class="tag tag-full" wx:if="{{item.isFullTank}}">加满</text>
           <text class="tag tag-light" wx:if="{{item.isLowFuelLight}}">亮灯</text>
         </view>
         <text class="card-delete" data-id="{{item.id}}" catchtap="onDelete">删除</text>
@@ -53,8 +53,8 @@
       </view>
       <view class="card-footer" wx:if="{{item.mileage > 0}}">
         <text class="footer-text">里程 {{item.mileage}} km</text>
-        <text class="footer-text" wx:if="{{index > 0 && records[index - 1].mileage > 0}}">
-          间隔 {{item.mileage - records[index - 1].mileage}} km
+        <text class="footer-text" wx:if="{{item._interval > 0}}">
+          间隔 {{item._interval}} km
         </text>
       </view>
     </view>

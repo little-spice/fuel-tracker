@@ -62,6 +62,26 @@
       <text class="about-label">隐私说明</text>
       <text class="about-arrow">›</text>
     </view>
+    <view class="about-row" bindtap="onToggleFeedback">
+      <text class="about-label">用户反馈</text>
+      <text class="about-arrow">{{showFeedback ? '收起' : '›'}}</text>
+    </view>
+    <view class="feedback-form" wx:if="{{showFeedback}}">
+      <textarea
+        class="feedback-textarea"
+        placeholder="请描述您的建议或遇到的问题…"
+        value="{{feedbackText}}"
+        bindinput="onFeedbackInput"
+        maxlength="500"
+        auto-height
+      />
+      <view class="feedback-actions">
+        <text class="feedback-count">{{feedbackText.length}}/500</text>
+        <button class="feedback-submit" bindtap="onSubmitFeedback" disabled="{{!canSubmit}}">
+          提交反馈
+        </button>
+      </view>
+    </view>
   </view>
 
   <button class="clear-btn" bindtap="onClearProfile">

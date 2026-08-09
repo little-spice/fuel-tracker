@@ -18,11 +18,17 @@
         </view>
         <view class="hero-item">
           <text class="hero-item-val">{{avgCostPerKm}}<text class="hero-item-unit" wx:if="{{avgCostPerKm !== '--'}}"> 元/km</text></text>
-          <text class="hero-item-lbl">每公里油费</text>
+          <view class="hero-item-lbl-row">
+            <text class="hero-item-lbl">每公里油费</text>
+            <text class="hero-help" bindtap="onHelpCost">?</text>
+          </view>
         </view>
         <view class="hero-item">
           <text class="hero-item-val">{{avgConsumption}}<text class="hero-item-unit" wx:if="{{avgConsumption !== '--'}}"> L/100km</text></text>
-          <text class="hero-item-lbl">平均油耗</text>
+          <view class="hero-item-lbl-row">
+            <text class="hero-item-lbl">每百公里油耗</text>
+            <text class="hero-help" bindtap="onHelpConsumption">?</text>
+          </view>
         </view>
         <view class="hero-item">
           <text class="hero-item-val">{{totalLiters}}<text class="hero-item-unit"> L</text></text>

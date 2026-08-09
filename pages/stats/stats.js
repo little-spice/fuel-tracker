@@ -142,29 +142,46 @@ Page({
     }
     const intervals = Object.values(intervalMap).sort((a, b) => a.date.localeCompare(b.date))
 
-    let avgConsumption = '--'
-    let latestConsumption = '--'
-    let avgCostPerKm = '--'
-    let latestCostPerKm = '--'
+let avgConsumption = '--'
+let latestConsumption = '--'
+let avgCostPerKm = '--'
+let latestCostPerKm = '--'
 
-    const hasConsumption = intervals.filter(iv => iv.consumption !== null)
-    const hasCost = intervals.filter(iv => iv.costPerKm !== null)
+const hasConsumption = intervals.filter(iv => iv.consumption !== null)
+const hasCost = intervals.filter(iv => iv.costPerKm !== null)
 
-    if (hasConsumption.length > 0) {
-      const avg = hasConsumption.reduce((s, iv) => s + iv.consumption, 0) / hasConsumption.length
-      avgConsumption = avg.toFixed(2)
-      latestConsumption = hasConsumption[hasConsumption.length - 1].consumption.toFixed(2)
-    }
+// 优先使用锚点区间计算（连续加满/亮灯校正）
+if (hasConsumption.length > 0) {
+  const avg = hasConsumption.reduce((s, iv) => s + iv.consumption, 0) / hasConsumption.length
+  avgConsumption = avg.toFixed(2)
+  latestConsumption = hasConsumption[hasConsumption.length - 1].consumption.toFixed(2)
+}
 
-    if (hasCost.length > 0) {
-      const avg = hasCost.reduce((s, iv) => s + iv.costPerKm, 0) / hasCost.length
-      avgCostPerKm = avg.toFixed(2)
-      latestCostPerKm = hasCost[hasCost.length - 1].costPerKm.toFixed(2)
-    }
+if (hasCost.length > 0) {
+  const avg = hasCost.reduce((s, iv) => s + iv.costPerKm, 0) / hasCost.length
+  avgCostPerKm = avg.toFixed(2)
+  latestCostPerKm = hasCost[hasCost.length - 1].costPerKm.toFixed(2)
+}
 
-    // 标号分布
-    const gradeMap = {}
-    records.forEach(r => {
+// 新规则：无连续加满/亮灯但≥10条记录时，用累计法兜底
+// 累计加油费用 ÷ 累计里程 = 每公里油费
+// 累计加油量 ÷ 累计里程 × 100 = 百公里油耗
+if (records.length >= 10 && totalMileage > 0) {
+  if (avgCostPerKm === '--') {
+    const fallbackCost = totalAmount / totalMileage
+    avgCostPerKm = fallbackCost.toFixed(2)
+    latestCostPerKm = avgCostPerKm
+  }
+  if (avgConsumption === '--' && totalLiters > 0) {
+    const fallbackConsumption = (totalLiters / totalMileage) * 100
+    avgConsumption = fallbackConsumption.toFixed(2)
+    latestConsumption = avgConsumption
+  }
+}
+
+// 标号分布
+const gradeMap = {}
+records.forEach(r => {
       if (!gradeMap[r.fuelGrade]) {
         gradeMap[r.fuelGrade] = { grade: r.fuelGrade, count: 0, totalAmount: 0, totalLiters: 0 }
       }
@@ -200,6 +217,22 @@ Page({
       this.monthlyData = monthlyData
       this.drawChart(monthlyData)
     }
+  },
+  onHelpCost() {
+    wx.showModal({
+      title: '每公里油费计算规则',
+      content: '准确计算：需要连续两次标记"加满"或"亮灯"，通过区间内加油费用除以行驶里程得出。\n\n粗略估算：需要至少十次及以上连续加油记录，通过累计加油费用除以累计行驶里程得出。',
+      showCancel: false,
+      confirmText: '知道了'
+    })
+  },
+  onHelpConsumption() {
+    wx.showModal({
+      title: '每百公里油耗计算规则',
+      content: '准确计算：需要连续两次标记"加满"或"亮灯"，通过区间内加油量除以行驶里程×100得出。\n\n粗略估算：需要至少十次及以上连续加油记录，通过累计加油量除以累计行驶里程×100得出。',
+      showCancel: false,
+      confirmText: '知道了'
+    })
   },
   drawChart(monthlyData) {
     const query = wx.createSelectorQuery().in(this)

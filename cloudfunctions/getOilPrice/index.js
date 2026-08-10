@@ -1,28 +1,15 @@
 const cloud = require('wx-server-sdk')
 cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV })
 
-// 油价 API 端点列表（云函数中可以用 HTTP）
-const API_ENDPOINTS = [
-  'http://101.35.2.25/api/jinrong/youjia.php',
-  'http://124.222.204.22/api/jinrong/youjia.php',
-  'http://101.34.207.105/api/jinrong/youjia.php',
-  'http://43.142.65.209/api/jinrong/youjia.php',
-  'http://124.222.2.141/api/jinrong/youjia.php',
-  'http://121.4.64.15/api/jinrong/youjia.php',
-  'http://49.235.116.180/api/jinrong/youjia.php',
-  'https://cn.apihz.cn/api/jinrong/youjia.php'
-]
-
-const API_ID = '10019894'
-const API_KEY = 'c0400687c85b62ee568b1624ca5566ab'
+// 东方财富数据中心 — 全国油价历史调价记录
+const API_BASE = 'https://datacenter-web.eastmoney.com/api/data/v1/get'
 
 /**
  * HTTP GET 请求封装
  */
 function httpGet(url) {
   return new Promise((resolve, reject) => {
-    const http = url.startsWith('https') ? require('https') : require('http')
-    http.get(url, (res) => {
+    require('https').get(url, (res) => {
       let data = ''
       res.on('data', chunk => { data += chunk })
       res.on('end', () => {
@@ -37,30 +24,54 @@ function httpGet(url) {
 }
 
 exports.main = async (event) => {
-  const { province } = event
+  const { province, date } = event
   if (!province) {
     return { success: false, error: '缺少省份参数' }
   }
 
-  // 构建查询 URL
-  const query = `id=${API_ID}&key=${API_KEY}&sheng=${encodeURIComponent(province)}`
+  const targetDate = date || new Date().toISOString().slice(0, 10)
+  
+  // 构建 URL — filter 参数整体编码，避免括号等特殊字符导致云函数解析异常
+  const filterRaw = `(CITYNAME="${province}")`
+  const filter = encodeURIComponent(filterRaw)
+  const url = `${API_BASE}?reportName=RPTA_WEB_YJ_JH&columns=ALL&sortColumns=DIM_DATE&sortTypes=-1&filter=${filter}&pageNumber=1&pageSize=500&source=WEB`
 
-  // 依次尝试各个端点
-  for (const baseUrl of API_ENDPOINTS) {
-    try {
-      const url = `${baseUrl}?${query}`
-      const result = await httpGet(url)
-      if (result && result.code === 200) {
-        return { success: true, data: result }
-      }
-      if (result && result.code === 400) {
-        return { success: false, error: result.msg || 'API 参数错误' }
-      }
-    } catch (e) {
-      // 当前节点失败，继续尝试下一个
-      continue
+  try {
+    const result = await httpGet(url)
+    if (!result.success || !result.result || !result.result.data) {
+      return { success: false, error: '油价数据获取失败' }
     }
-  }
 
-  return { success: false, error: '所有 API 节点均不可用' }
+    const records = result.result.data
+    
+    // 找到目标日期之前最新的一条调价记录
+    let matchedRecord = null
+    for (const r of records) {
+      const recordDate = r.DIM_DATE.slice(0, 10)
+      if (recordDate <= targetDate) {
+        matchedRecord = r
+        break
+      }
+    }
+    
+    if (!matchedRecord) {
+      return { success: false, error: '未找到该日期之前的油价数据' }
+    }
+    
+    return {
+      success: true,
+      data: {
+        date: matchedRecord.DIM_DATE.slice(0, 10),
+        province: matchedRecord.CITYNAME,
+        grades: {
+          '89': matchedRecord.V89,
+          '92': matchedRecord.V92,
+          '95': matchedRecord.V95,
+          '0': matchedRecord.V0
+        }
+      }
+    }
+  } catch (e) {
+    return { success: false, error: '获取油价失败：' + (e.message || '网络错误') }
+  }
 }

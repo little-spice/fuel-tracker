@@ -80,7 +80,7 @@ Page({
 
     this.setData({ fetchingPrice: true })
 
-    const result = await oilPrice.fetchOilPrice(province)
+    const result = await oilPrice.fetchOilPrice(province, this.data.form.date)
     this.setData({ fetchingPrice: false })
 
     if (!result.success) {
@@ -101,7 +101,7 @@ Page({
       priceDate: date
     })
     this.calcPreview()
-    wx.showToast({ title: grade + '# ' + price + '元/L（调价日 ' + date + '）', icon: 'success', duration: 2500 })
+    wx.showToast({ title: grade + '# ' + price + '元/L\n调价日 ' + date, icon: 'success', duration: 2500 })
   },
   onDateChange(e) {
     this.setData({ 'form.date': e.detail.value })

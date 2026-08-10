@@ -1,4 +1,21 @@
 <view class="container">
+  <view class="oil-card" wx:if="{{showOilCard}}">
+    <view class="oil-card-header">
+      <text class="oil-card-title">今日油价</text>
+      <text class="oil-card-date">调价日 {{priceDate}}</text>
+    </view>
+    <view class="oil-card-grid">
+      <view class="oil-grade-item" wx:for="{{oilGrades}}" wx:key="grade">
+        <text class="oil-grade-name">{{item.grade}}</text>
+        <text class="oil-grade-price">¥{{item.price}}</text>
+      </view>
+    </view>
+    <view class="oil-card-footer">
+      <text class="oil-next-label">下次调价日</text>
+      <text class="oil-next-date">{{nextAdjustDate}}</text>
+    </view>
+  </view>
+
   <view class="summary-bar" wx:if="{{records.length}}">
     <view class="summary-item">
       <text class="summary-label">总花费</text>

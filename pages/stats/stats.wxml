@@ -14,7 +14,7 @@
       <view class="hero-grid">
         <view class="hero-item">
           <text class="hero-item-val">{{totalMileage}}<text class="hero-item-unit"> km</text></text>
-          <text class="hero-item-lbl">累计里程</text>
+          <text class="hero-item-lbl">累计记录里程</text>
         </view>
         <view class="hero-item">
           <text class="hero-item-val">{{avgCostPerKm}}<text class="hero-item-unit" wx:if="{{avgCostPerKm !== '--'}}"> 元/km</text></text>

@@ -1,14 +1,20 @@
 const storage = require('../../utils/storage')
+const oilPrice = require('../../utils/oilPrice')
 
 Page({
   data: {
     records: [],
     totalAmount: '0',
-    totalMileage: 0
+    totalMileage: 0,
+    showOilCard: false,
+    oilGrades: [],
+    priceDate: '',
+    nextAdjustDate: ''
   },
   onShow() {
     this.loadRecords()
     this.syncCloud()
+    this.loadOilPrice()
   },
   async syncCloud() {
     const result = await storage.syncFromCloud()
@@ -43,6 +49,38 @@ Page({
     // 总里程取最近一条
     const totalMileage = records.length ? (records[0].mileage || 0) : 0
     this.setData({ records, totalAmount, totalMileage })
+  },
+  async loadOilPrice() {
+    const profile = storage.getUserProfile()
+    const province = profile.region || ''
+    if (!province) return
+
+    const result = await oilPrice.fetchOilPrice(province)
+    if (!result.success) return
+
+    const grades = result.data.grades
+    const oilGrades = []
+    const gradeNames = { '89': '89#', '92': '92#', '95': '95#', '0': '0#柴油' }
+    for (const [key, name] of Object.entries(gradeNames)) {
+      if (grades[key] != null) {
+        oilGrades.push({ grade: name, price: Number(grades[key]).toFixed(2) })
+      }
+    }
+
+    // 计算下次调价日：最近调价日 + 14 天（约 10 个工作日）
+    const priceDate = result.data.date
+    // API 返回的日期为调价生效日零时，实际调价为前一日 24 时
+    // 下次调价 = 实际调价日 + 14 天
+    const lastDate = new Date(priceDate)
+    lastDate.setDate(lastDate.getDate() - 1)  // 退回实际调价日
+    const nextDate = new Date(lastDate.getTime() + 14 * 86400000)
+    const nextAdjustDate = [
+      nextDate.getFullYear(),
+      String(nextDate.getMonth() + 1).padStart(2, '0'),
+      String(nextDate.getDate()).padStart(2, '0')
+    ].join('-')
+
+    this.setData({ showOilCard: true, oilGrades, priceDate, nextAdjustDate })
   },
   onTapRecord(e) {
     const id = e.currentTarget.dataset.id

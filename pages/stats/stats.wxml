@@ -13,22 +13,24 @@
       </view>
       <view class="hero-grid">
         <view class="hero-item">
-          <text class="hero-item-val">{{totalMileage}}<text class="hero-item-unit"> km</text></text>
-          <text class="hero-item-lbl">累计记录里程</text>
+          <text class="hero-item-val">{{avgConsumption}}<text class="hero-item-unit" wx:if="{{avgConsumption !== '--'}}"> L/100km</text></text>
+          <text class="hero-item-sub" wx:if="{{latestConsumption !== '--'}}">最新 {{latestConsumption}}</text>
+          <view class="hero-item-lbl-row">
+            <text class="hero-item-lbl">每百公里油耗</text>
+            <text class="hero-help" bindtap="onHelpConsumption">?</text>
+          </view>
         </view>
         <view class="hero-item">
           <text class="hero-item-val">{{avgCostPerKm}}<text class="hero-item-unit" wx:if="{{avgCostPerKm !== '--'}}"> 元/km</text></text>
+          <text class="hero-item-sub" wx:if="{{latestCostPerKm !== '--'}}">最新 {{latestCostPerKm}}</text>
           <view class="hero-item-lbl-row">
             <text class="hero-item-lbl">每公里油费</text>
             <text class="hero-help" bindtap="onHelpCost">?</text>
           </view>
         </view>
         <view class="hero-item">
-          <text class="hero-item-val">{{avgConsumption}}<text class="hero-item-unit" wx:if="{{avgConsumption !== '--'}}"> L/100km</text></text>
-          <view class="hero-item-lbl-row">
-            <text class="hero-item-lbl">每百公里油耗</text>
-            <text class="hero-help" bindtap="onHelpConsumption">?</text>
-          </view>
+          <text class="hero-item-val">{{totalMileage}}<text class="hero-item-unit"> km</text></text>
+          <text class="hero-item-lbl">累计记录里程</text>
         </view>
         <view class="hero-item">
           <text class="hero-item-val">{{totalLiters}}<text class="hero-item-unit"> L</text></text>

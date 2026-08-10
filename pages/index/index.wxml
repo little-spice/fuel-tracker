@@ -16,19 +16,12 @@
     </view>
   </view>
 
-  <view class="summary-bar" wx:if="{{records.length}}">
-    <view class="summary-item">
-      <text class="summary-label">总花费</text>
-      <text class="summary-value">¥{{totalAmount}}</text>
-    </view>
-    <view class="summary-item">
-      <text class="summary-label">总里程</text>
-      <text class="summary-value">{{totalMileage}}km</text>
-    </view>
-    <view class="summary-item">
-      <text class="summary-label">记录数</text>
-      <text class="summary-value">{{records.length}}条</text>
-    </view>
+  <view class="summary-strip" wx:if="{{records.length}}">
+    <text class="ss-item">总花费 <text class="ss-num">¥{{totalAmount}}</text></text>
+    <text class="ss-sep">|</text>
+    <text class="ss-item">总里程 <text class="ss-num">{{totalMileage}}km</text></text>
+    <text class="ss-sep">|</text>
+    <text class="ss-item">{{records.length}}条记录</text>
   </view>
 
   <view class="empty" wx:if="{{!records.length}}">

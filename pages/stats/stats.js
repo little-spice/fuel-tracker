@@ -11,6 +11,9 @@ Page({
     recordCount: 0,
     gradeStats: [],
     hasChartData: false,
+    chartPage: 0,
+    scrollLeft: 0,
+    chartTotalPages: 0,
     latestConsumption: '--',
     latestCostPerKm: '--'
   },
@@ -79,8 +82,20 @@ Page({
         const isFull = anchorType === 'full'
 
         if (isFull) {
-          if (curr.liters !== null && Number(curr.liters) > 0) fuelLiters = Number(curr.liters)
-          fuelAmount = Number(curr.amount) || null
+          // 加满→加满：两次加满之间消耗的油量 = 之间所有加油量之和
+          const prevIdx = sorted.findIndex(r => r.id === prev.id)
+          const currIdx = sorted.findIndex(r => r.id === curr.id)
+          if (prevIdx >= 0 && currIdx >= 0) {
+            let sumL = 0, sumA = 0
+            for (let j = prevIdx + 1; j <= currIdx; j++) {
+              const l = sorted[j].liters !== null ? Number(sorted[j].liters) : 0
+              const a = Number(sorted[j].amount) || 0
+              if (l > 0) sumL += l
+              if (a > 0) sumA += a
+            }
+            fuelLiters = sumL > 0 ? sumL : null
+            fuelAmount = sumA > 0 ? sumA : null
+          }
         } else {
           if (prev.liters !== null && Number(prev.liters) > 0) fuelLiters = Number(prev.liters)
           fuelAmount = Number(prev.amount) || null
@@ -209,13 +224,16 @@ records.forEach(r => {
       recordCount: records.length,
       gradeStats,
       hasChartData: monthlyData.length >= 1,
+      chartPage: 0,
+    scrollLeft: 0,
+      chartTotalPages: Math.ceil(monthlyData.length / 6),
       latestConsumption,
       latestCostPerKm
     })
 
     if (monthlyData.length >= 1) {
       this.monthlyData = monthlyData
-      this.drawChart(monthlyData)
+      this.drawChart()
     }
   },
   onHelpCost() {
@@ -238,128 +256,147 @@ records.forEach(r => {
       confirmText: '知道了'
     })
   },
-  drawChart(monthlyData) {
+  drawChart() {
+    const monthlyData = this.monthlyData
+    if (!monthlyData) return
+    const data = monthlyData.map(m => ({
+      label: m.month.slice(2, 4) + '/' + m.month.slice(5),
+      value: m.amount
+    }))
+
+    const barW = 36
+    const barGap = 16
+    const pad = { top: 30, right: 40, bottom: 50, left: 4 }
+    const barCount = data.length
+    const totalW = pad.left + barCount * barW + (barCount - 1) * barGap + pad.right
+
     const query = wx.createSelectorQuery().in(this)
-    query.select('#monthlyChart')
-      .fields({ node: true, size: true })
-      .exec((res) => {
-        if (!res[0] || !res[0].node) {
-          setTimeout(() => this.drawChart(monthlyData), 200)
-          return
-        }
-        const canvas = res[0].node
-        const ctx = canvas.getContext('2d')
-        const dpr = wx.getSystemInfoSync().pixelRatio
-        const width = res[0].width
-        const height = res[0].height
-        canvas.width = width * dpr
-        canvas.height = height * dpr
-        ctx.scale(dpr, dpr)
+    query.select('#yAxisCanvas').fields({ node: true, size: true })
+    query.select('#monthlyChart').fields({ node: true, size: true })
+    query.exec((res) => {
+      if (!res[0] || !res[0].node || !res[1] || !res[1].node) {
+        setTimeout(() => this.drawChart(), 200)
+        return
+      }
 
-        const data = monthlyData.map(m => ({
-          label: m.month.slice(5), // MM
-          value: m.amount
-        }))
+      const dpr = wx.getSystemInfoSync().pixelRatio
+      const vals = data.map(d => d.value)
+      const maxV = Math.ceil(Math.max(...vals) * 1.15)
+      const gridLines = 4
 
-        const pad = { top: 30, right: 30, bottom: 50, left: 58 }
-        const plotW = width - pad.left - pad.right
-        const plotH = height - pad.top - pad.bottom
+      // ===== Y轴 canvas（固定不滚动）=====
+      const yCanvas = res[0].node
+      const yCtx = yCanvas.getContext('2d')
+      const yWidth = res[0].width
+      const height = res[0].height
+      yCanvas.width = yWidth * dpr
+      yCanvas.height = height * dpr
+      yCtx.scale(dpr, dpr)
 
-        const vals = data.map(d => d.value)
-        const maxV = Math.ceil(Math.max(...vals) * 1.15)
-        const minV = 0
+      const plotH = height - pad.top - pad.bottom
 
-        const barGap = 12
-        const barCount = data.length
-        const barW = barCount > 1 ? Math.min(40, (plotW - barGap * (barCount - 1)) / barCount) : 48
-        const totalBarsW = barW * barCount + barGap * (barCount - 1)
-        const offsetX = (plotW - totalBarsW) / 2
+      yCtx.clearRect(0, 0, yWidth, height)
 
-        ctx.clearRect(0, 0, width, height)
-        ctx.fillStyle = '#fafbfc'
-        ctx.fillRect(0, 0, width, height)
+      // Y轴竖线
+      yCtx.strokeStyle = '#d0d5dd'
+      yCtx.lineWidth = 1
+      yCtx.beginPath()
+      yCtx.moveTo(yWidth - 1, pad.top)
+      yCtx.lineTo(yWidth - 1, pad.top + plotH)
+      yCtx.stroke()
 
-        // 网格线
-        const gridLines = 4
-        ctx.strokeStyle = '#e8ecf1'
-        ctx.lineWidth = 0.5
-        for (let k = 0; k <= gridLines; k++) {
-          const y = pad.top + (k / gridLines) * plotH
-          ctx.beginPath()
-          ctx.moveTo(pad.left, y)
-          ctx.lineTo(pad.left + plotW, y)
-          ctx.stroke()
-        }
+      // Y轴标签
+      yCtx.fillStyle = '#98a2b3'
+      yCtx.font = '10px sans-serif'
+      yCtx.textAlign = 'right'
+      for (let k = 0; k <= gridLines; k++) {
+        const v = (maxV / gridLines) * k
+        const y = pad.top + plotH - (k / gridLines) * plotH
+        yCtx.fillText(v.toFixed(0), yWidth - 10, y + 4)
+      }
 
-        // 轴线
-        ctx.strokeStyle = '#d0d5dd'
-        ctx.lineWidth = 1
+      // Y轴标题
+      yCtx.fillStyle = '#98a2b3'
+      yCtx.font = '10px sans-serif'
+      yCtx.textAlign = 'left'
+      yCtx.fillText('单位：元', yWidth - 44, pad.top - 16)
+
+      // ===== 柱形图 canvas（可滚动）=====
+      const canvas = res[1].node
+      const ctx = canvas.getContext('2d')
+      canvas.width = totalW * dpr
+      canvas.height = height * dpr
+      ctx.scale(dpr, dpr)
+
+      ctx.clearRect(0, 0, totalW, height)
+      ctx.fillStyle = '#ffffff'
+      ctx.fillRect(0, 0, totalW, height)
+
+      const plotW = totalW - pad.left - pad.right
+
+      // 网格线
+      ctx.strokeStyle = '#e8ecf1'
+      ctx.lineWidth = 0.5
+      for (let k = 0; k <= gridLines; k++) {
+        const y = pad.top + (k / gridLines) * plotH
         ctx.beginPath()
-        ctx.moveTo(pad.left, pad.top)
-        ctx.lineTo(pad.left, pad.top + plotH)
-        ctx.lineTo(pad.left + plotW, pad.top + plotH)
+        ctx.moveTo(pad.left, y)
+        ctx.lineTo(pad.left + plotW, y)
         ctx.stroke()
+      }
 
-        // Y轴标签
-        ctx.fillStyle = '#98a2b3'
-        ctx.font = '10px sans-serif'
-        ctx.textAlign = 'right'
-        for (let k = 0; k <= gridLines; k++) {
-          const v = (maxV / gridLines) * k
-          const y = pad.top + plotH - (k / gridLines) * plotH
-          ctx.fillText('¥' + v.toFixed(0), pad.left - 8, y + 4)
-        }
+      // X轴线
+      ctx.strokeStyle = '#d0d5dd'
+      ctx.lineWidth = 1
+      ctx.beginPath()
+      ctx.moveTo(pad.left, pad.top + plotH)
+      ctx.lineTo(pad.left + plotW, pad.top + plotH)
+      ctx.stroke()
 
-        // Y轴标题
-        ctx.save()
-        ctx.translate(14, pad.top + plotH / 2)
-        ctx.rotate(-Math.PI / 2)
+      // 柱状图
+      data.forEach((d, i) => {
+        const x = pad.left + i * (barW + barGap)
+        const barH = (d.value / maxV) * plotH
+        const y = pad.top + plotH - barH
+
+        const gradient = ctx.createLinearGradient(x, y, x, pad.top + plotH)
+        gradient.addColorStop(0, '#e94560')
+        gradient.addColorStop(0.4, '#ed6b7e')
+        gradient.addColorStop(1, '#f5a0ad')
+        ctx.fillStyle = gradient
+
+        const r = 4
+        ctx.beginPath()
+        ctx.moveTo(x + r, y)
+        ctx.lineTo(x + barW - r, y)
+        ctx.arcTo(x + barW, y, x + barW, y + r, r)
+        ctx.lineTo(x + barW, pad.top + plotH)
+        ctx.lineTo(x, pad.top + plotH)
+        ctx.lineTo(x, y + r)
+        ctx.arcTo(x, y, x + r, y, r)
+        ctx.fill()
+
+        ctx.fillStyle = '#333'
+        ctx.font = 'bold 11px sans-serif'
         ctx.textAlign = 'center'
-        ctx.fillStyle = '#98a2b3'
-        ctx.font = '10px sans-serif'
-        ctx.fillText('金额', 0, 0)
-        ctx.restore()
-
-        // 柱状图
-        data.forEach((d, i) => {
-          const x = pad.left + offsetX + i * (barW + barGap)
-          const barH = (d.value / maxV) * plotH
-          const y = pad.top + plotH - barH
-
-          // 渐变柱
-          const gradient = ctx.createLinearGradient(x, y, x, pad.top + plotH)
-          gradient.addColorStop(0, '#e94560')
-          gradient.addColorStop(0.4, '#ed6b7e')
-          gradient.addColorStop(1, '#f5a0ad')
-          ctx.fillStyle = gradient
-
-          // 圆角矩形
-          const r = 4
-          ctx.beginPath()
-          ctx.moveTo(x + r, y)
-          ctx.lineTo(x + barW - r, y)
-          ctx.arcTo(x + barW, y, x + barW, y + r, r)
-          ctx.lineTo(x + barW, pad.top + plotH)
-          ctx.lineTo(x, pad.top + plotH)
-          ctx.lineTo(x, y + r)
-          ctx.arcTo(x, y, x + r, y, r)
-          ctx.fill()
-
-          // 柱顶金额
-          ctx.fillStyle = '#333'
-          ctx.font = 'bold 11px sans-serif'
-          ctx.textAlign = 'center'
-          ctx.fillText('¥' + d.value, x + barW / 2, y - 8)
-        })
-
-        // X轴标签
-        ctx.fillStyle = '#98a2b3'
-        ctx.font = '10px sans-serif'
-        ctx.textAlign = 'center'
-        data.forEach((d, i) => {
-          const x = pad.left + offsetX + i * (barW + barGap) + barW / 2
-          ctx.fillText(d.label + '月', x, pad.top + plotH + 20)
-        })
+        ctx.fillText('¥' + d.value, x + barW / 2, y - 8)
       })
+
+      // X轴标签
+      ctx.fillStyle = '#98a2b3'
+      ctx.font = '10px sans-serif'
+      ctx.textAlign = 'center'
+      data.forEach((d, i) => {
+        const x = pad.left + i * (barW + barGap) + barW / 2
+        ctx.fillText(d.label, x, pad.top + plotH + 20)
+      })
+
+      // 默认滚动到最新6个月
+      const sixBarW = 6 * barW + 5 * barGap + pad.right
+      const scrollLeft = Math.max(0, totalW - sixBarW)
+
+      this.setData({ chartWidth: totalW, scrollLeft: scrollLeft })
+    })
   }
+
 })

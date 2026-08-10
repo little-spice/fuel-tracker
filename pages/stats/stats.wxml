@@ -43,7 +43,12 @@
         <text class="section-sub">{{recordCount}} 条记录</text>
       </view>
       <view class="chart-wrap">
-        <canvas type="2d" id="monthlyChart" class="chart-canvas"></canvas>
+        <view class="chart-container">
+          <canvas type="2d" id="yAxisCanvas" class="yaxis-canvas"></canvas>
+          <scroll-view scroll-x class="chart-scroll" enhanced show-scrollbar="{{false}}" scroll-left="{{scrollLeft}}">
+            <canvas type="2d" id="monthlyChart" class="chart-canvas" style="width: {{chartWidth}}px;"></canvas>
+          </scroll-view>
+        </view>
       </view>
     </view>
 

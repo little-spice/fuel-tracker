@@ -16,9 +16,8 @@ Page({
       amount: '',
       price: ''
     },
-    litersPreview: '--'
-    ,
-    fetchingPrice: false,
+    litersPreview: '--',
+    submitting: false,
     priceDate: ''
   },
   onLoad(options) {
@@ -130,13 +129,15 @@ Page({
       const liters = (Number(amount) / Number(price)).toFixed(2)
       this.setData({ litersPreview: liters })
     } else {
-      this.setData({ litersPreview: '--' })
+      this.setData({ litersPreview: '--', })
     }
   },
   async onSubmit() {
+    if (this.data.submitting) { wx.showToast({ title: "点太快了，稍等一下", icon: "none" }); return }
+    this.setData({ submitting: true })
     const { date, fuelGrade, mileage, amount, price } = this.data.form
-    if (!date) return wx.showToast({ title: '请选择日期', icon: 'none' })
-    if (!amount || Number(amount) <= 0) return wx.showToast({ title: '请输入加油金额', icon: 'none' })
+    if (!date) { this.setData({ submitting: false }); return wx.showToast({ title: '请选择日期', icon: 'none' }) }
+    if (!amount || Number(amount) <= 0) { this.setData({ submitting: false }); return wx.showToast({ title: '请输入加油金额', icon: 'none' }) }
 
     const data = {
       date,

@@ -225,7 +225,12 @@ records.forEach(r => {
       gradeStats,
       hasChartData: monthlyData.length >= 1,
       chartPage: 0,
-    scrollLeft: 0,
+      scrollLeft: (() => {
+        const bw = 36, bg = 16, pl = 4, pr = 40
+        const tw = pl + monthlyData.length * bw + (monthlyData.length - 1) * bg + pr
+        const sixW = 6 * bw + 5 * bg + pr
+        return Math.max(0, tw - sixW)
+      })(),
       chartTotalPages: Math.ceil(monthlyData.length / 6),
       latestConsumption,
       latestCostPerKm
@@ -391,11 +396,8 @@ records.forEach(r => {
         ctx.fillText(d.label, x, pad.top + plotH + 20)
       })
 
-      // 默认滚动到最新6个月
-      const sixBarW = 6 * barW + 5 * barGap + pad.right
-      const scrollLeft = Math.max(0, totalW - sixBarW)
 
-      this.setData({ chartWidth: totalW, scrollLeft: scrollLeft })
+      this.setData({ chartWidth: totalW })
     })
   }
 

@@ -30,21 +30,25 @@ App({
         env: config.cloudEnvId,
         traceUser: true
       })
-      // 验证连接：尝试调用云函数
+      this.globalData.cloudReady = true
+      console.log('[app] 云环境初始化成功')
+    } catch (e) {
+      console.error('[app] 云环境初始化失败:', e.errMsg || e.message)
+      this.globalData.cloudReady = false
+      return
+    }
+    // 单独尝试获取 openid（云函数可能未部署，失败不影响数据库能力）
+    try {
       const testRes = await wx.cloud.callFunction({
         name: 'getOpenId',
         data: {}
       })
       if (testRes.result && testRes.result.openid) {
         this.globalData.openid = testRes.result.openid
-        this.globalData.cloudReady = true
-        console.log('[app] 云环境连接成功, openid:', testRes.result.openid)
-      } else {
-        this.globalData.cloudReady = true // 云函数有响应但无 openid，仍可用
+        console.log('[app] openid:', testRes.result.openid)
       }
     } catch (e) {
-      console.error('[app] 云环境初始化失败:', e.errMsg || e.message)
-      this.globalData.cloudReady = false
+      console.warn('[app] getOpenId 云函数调用失败（不影响数据库操作）:', e.errMsg || e.message)
     }
   },
   globalData: {

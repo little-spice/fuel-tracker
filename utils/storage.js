@@ -99,6 +99,7 @@ async function syncFromCloud() {
 
   // 同步记录
   const cloudRecords = await cloudSync.pullRecords()
+  console.log('[syncFromCloud] 云端返回记录数:', cloudRecords ? cloudRecords.length : 'null')
   let recordCount = 0
   if (cloudRecords && cloudRecords.length > 0) {
     const local = getAll()
@@ -106,21 +107,22 @@ async function syncFromCloud() {
     local.forEach(r => { localMap[r.id] = r })
 
     cloudRecords.forEach(cr => {
-      const localId = cr.localId
+      // 优先用 localId，没有则用云端的 _id 作为标识
+      const localId = cr.localId || cr._id
       if (!localId) return
       const localRecord = localMap[localId]
       if (!localRecord) {
-        // 本地没有，添加
+        // 本地没有，添加（用 localId 或 _id 作为 id）
         local.unshift({
           id: localId,
           date: cr.date,
           fuelGrade: cr.fuelGrade || '',
-          mileage: cr.mileage || 0,
-          amount: cr.amount || 0,
-          price: cr.price,
-          liters: cr.liters,
-          isFullTank: cr.isFullTank,
-          isLowFuelLight: cr.isLowFuelLight,
+          mileage: cr.mileage != null ? Number(cr.mileage) : 0,
+          amount: Number(cr.amount) || 0,
+          price: cr.price != null ? Number(cr.price) : null,
+          liters: cr.liters != null ? Number(cr.liters) : null,
+          isFullTank: !!cr.isFullTank,
+          isLowFuelLight: !!cr.isLowFuelLight,
           createTime: cr.createTime
         })
         recordCount++
@@ -128,12 +130,12 @@ async function syncFromCloud() {
         // 云端更新
         localRecord.date = cr.date
         localRecord.fuelGrade = cr.fuelGrade
-        localRecord.mileage = cr.mileage
-        localRecord.amount = cr.amount
-        localRecord.price = cr.price
-        localRecord.liters = cr.liters
-        localRecord.isFullTank = cr.isFullTank
-        localRecord.isLowFuelLight = cr.isLowFuelLight
+        localRecord.mileage = cr.mileage != null ? Number(cr.mileage) : 0
+        localRecord.amount = Number(cr.amount) || 0
+        localRecord.price = cr.price != null ? Number(cr.price) : null
+        localRecord.liters = cr.liters != null ? Number(cr.liters) : null
+        localRecord.isFullTank = !!cr.isFullTank
+        localRecord.isLowFuelLight = !!cr.isLowFuelLight
         recordCount++
       }
     })

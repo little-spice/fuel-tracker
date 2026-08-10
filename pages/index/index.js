@@ -17,7 +17,9 @@ Page({
     this.loadOilPrice()
   },
   async syncCloud() {
+    console.log('[index] 开始同步云端数据...')
     const result = await storage.syncFromCloud()
+    console.log('[index] 同步结果:', JSON.stringify(result))
     if (result.records > 0) {
       this.loadRecords()
     }

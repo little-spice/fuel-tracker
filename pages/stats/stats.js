@@ -155,7 +155,31 @@ Page({
         else if (!existingIsStage && !ivIsStage && iv.tag.includes('加满')) intervalMap[key] = iv
       }
     }
-    const intervals = Object.values(intervalMap).sort((a, b) => a.date.localeCompare(b.date))
+   const intervals = Object.values(intervalMap).sort((a, b) => a.date.localeCompare(b.date))
+
+    // 尾段兜底：最后一个锚点之后 ≥6 条记录时，用累计法估算
+    let trailingConsumption = null
+    let trailingCostPerKm = null
+    const lastAnchor = allAnchors.length > 0 ? allAnchors[allAnchors.length - 1] : null
+    if (lastAnchor) {
+      const lastAnchorIdx = sorted.findIndex(r => r.id === lastAnchor.id)
+      const trailingRecords = sorted.slice(lastAnchorIdx + 1)
+      if (trailingRecords.length >= 6) {
+        const trailKm = trailingRecords[trailingRecords.length - 1].mileage
+        const kmDiff = trailKm - lastAnchor.mileage
+        if (kmDiff > 0) {
+          let sumL = 0, sumA = 0
+          trailingRecords.forEach(r => {
+            const l = r.liters !== null ? Number(r.liters) : 0
+            const a = Number(r.amount) || 0
+            if (l > 0) sumL += l
+            if (a > 0) sumA += a
+          })
+          if (sumL > 0) trailingConsumption = (sumL / kmDiff) * 100
+          if (sumA > 0) trailingCostPerKm = sumA / kmDiff
+        }
+      }
+    }
 
 let avgConsumption = '--'
 let latestConsumption = '--'
@@ -164,18 +188,25 @@ let latestCostPerKm = '--'
 
 const hasConsumption = intervals.filter(iv => iv.consumption !== null)
 const hasCost = intervals.filter(iv => iv.costPerKm !== null)
+// 尾段兜底加入统计
+if (trailingConsumption !== null) {
+  hasConsumption.push({ consumption: trailingConsumption, date: 'trailing' })
+}
+if (trailingCostPerKm !== null) {
+  hasCost.push({ costPerKm: trailingCostPerKm, date: 'trailing' })
+}
 
 // 优先使用锚点区间计算（连续加满/亮灯校正）
 if (hasConsumption.length > 0) {
   const avg = hasConsumption.reduce((s, iv) => s + iv.consumption, 0) / hasConsumption.length
   avgConsumption = avg.toFixed(2)
-  latestConsumption = hasConsumption[hasConsumption.length - 1].consumption.toFixed(2)
+  latestConsumption = (trailingConsumption !== null ? trailingConsumption : hasConsumption[hasConsumption.length - 1].consumption).toFixed(2)
 }
 
 if (hasCost.length > 0) {
   const avg = hasCost.reduce((s, iv) => s + iv.costPerKm, 0) / hasCost.length
   avgCostPerKm = avg.toFixed(2)
-  latestCostPerKm = hasCost[hasCost.length - 1].costPerKm.toFixed(2)
+  latestCostPerKm = (trailingCostPerKm !== null ? trailingCostPerKm : hasCost[hasCost.length - 1].costPerKm).toFixed(2)
 }
 
 // 新规则：无连续加满/亮灯但≥10条记录时，用累计法兜底

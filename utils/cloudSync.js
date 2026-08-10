@@ -22,24 +22,25 @@ async function pullRecords() {
   if (!getAppSafe().globalData.cloudReady) return null
   try {
     const db = wx.cloud.database()
-    const MAX_LIMIT = 100
-    // 先统计总数
-    const countRes = await db.collection(COLLECTION_RECORDS).count()
-    const total = countRes.total
-    if (total === 0) return []
-
-    // 分批拉取
+    const MAX_LIMIT = 20
     let allData = []
-    for (let i = 0; i < total; i += MAX_LIMIT) {
+    let skip = 0
+    let batch = 0
+    while (true) {
+      batch++
       const res = await db.collection(COLLECTION_RECORDS)
-        .skip(i)
+        .skip(skip)
         .limit(MAX_LIMIT)
         .get()
+      if (!res.data || res.data.length === 0) break
       allData = allData.concat(res.data)
+      skip += MAX_LIMIT
+      console.log('[pullRecords] 第' + batch + '批: ' + res.data.length + ' 条，累计: ' + allData.length)
     }
+    console.log('[pullRecords] 拉取完成，共 ' + allData.length + ' 条')
     return allData
   } catch (e) {
-    console.warn('云同步拉取记录失败:', e)
+    console.warn('云同步拉取记录失败:', e.errMsg || e.message || e)
     return null
   }
 }

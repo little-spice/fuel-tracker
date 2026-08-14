@@ -208,5 +208,11 @@ Page({
     } else {
       wx.showToast({ title: '提交失败，请先在云开发控制台创建 feedback 集合', icon: 'none', duration: 3000 })
     }
+  },
+  onShareAppMessage() {
+    return {
+      title: '加油记录 · 记录每一笔油费',
+      path: '/pages/mine/mine'
+    }
   }
 })

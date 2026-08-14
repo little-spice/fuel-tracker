@@ -104,5 +104,11 @@ Page({
   },
   onAdd() {
     wx.navigateTo({ url: '/pages/add/add' })
+  },
+  onShareAppMessage() {
+    return {
+      title: '加油记录 · 轻松掌握真实油耗',
+      path: '/pages/index/index'
+    }
   }
 })

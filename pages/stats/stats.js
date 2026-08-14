@@ -430,6 +430,12 @@ records.forEach(r => {
 
       this.setData({ chartWidth: totalW })
     })
+  },
+  onShareAppMessage() {
+    return {
+      title: '我的加油油耗统计，一起来记录吧',
+      path: '/pages/stats/stats'
+    }
   }
 
 })

@@ -1,6 +1,31 @@
 const storage = require('../../utils/storage')
 const carData = require('../../utils/carData')
 const cloudSync = require('../../utils/cloudSync')
+const { FILE_NAME, exportRecords, exportRecordsSync, clearExportedRecords } = require('../../utils/exportRecords')
+
+function getPlatform() {
+  const { platform } = typeof wx.getDeviceInfo === 'function' ? wx.getDeviceInfo() : wx.getSystemInfoSync()
+  return platform
+}
+
+function isDesktop(platform) {
+  return platform === 'mac' || platform === 'windows'
+}
+
+function isCancelled(error) {
+  return error && /cancel/i.test(error.errMsg || '')
+}
+
+function openRecordsPreview(filePath) {
+  return new Promise((resolve, reject) => {
+    wx.openDocument({ filePath, fileType: 'xlsx', showMenu: true, success: resolve, fail: reject })
+  })
+}
+
+function openSharePreview(filePath) {
+  wx.showToast({ title: '请在预览右上角转发', icon: 'none' })
+  return openRecordsPreview(filePath)
+}
 
 Page({
   data: {
@@ -17,11 +42,17 @@ Page({
     carData: carData,
     carColumns: [carData.map(b => b.brand), []],
     carPickerIndex: [0, 0],
+    showShareRecords: false,
+    exportingRecords: false,
     showFeedback: false,
     feedbackText: '',
     canSubmit: false
   },
   onShow() {
+    const platform = getPlatform()
+    this.setData({
+      showShareRecords: !isDesktop(platform) && platform !== 'devtools'
+    })
     this.loadProfile()
   },
   loadProfile() {
@@ -133,7 +164,63 @@ Page({
       'profile.defaultFuelGrade': this.data.fuelGrades[idx]
     })
   },
+  async runRecordsExport(action) {
+    if (this.data.exportingRecords) return
+    const records = storage.getAll()
+    if (!records.length) {
+      wx.showToast({ title: '暂无可导出的加油记录', icon: 'none' })
+      return
+    }
+
+    this.setData({ exportingRecords: true })
+    try {
+      await action(records)
+    } catch (error) {
+      if (isCancelled(error)) return
+      console.warn('导出加油记录失败:', error)
+      wx.showToast({ title: '导出失败，请重试', icon: 'none' })
+    } finally {
+      this.setData({ exportingRecords: false })
+    }
+  },
+  onExportRecords() {
+    return this.runRecordsExport(async records => {
+      let saveToDisk = false
+      if (isDesktop(getPlatform()) && typeof wx.saveFileToDisk === 'function') {
+        const { tapIndex } = await new Promise((resolve, reject) => {
+          wx.showActionSheet({ itemList: ['另存为…', '预览 Excel'], success: resolve, fail: reject })
+        })
+        saveToDisk = tapIndex === 0
+      }
+      const filePath = await exportRecords(records)
+      if (saveToDisk) {
+        await new Promise((resolve, reject) => {
+          wx.saveFileToDisk({ filePath, success: resolve, fail: reject })
+        })
+        wx.showToast({ title: '已保存 Excel', icon: 'success' })
+      } else {
+        await openRecordsPreview(filePath)
+      }
+    })
+  },
+  onShareRecords() {
+    return this.runRecordsExport(records => {
+      if (typeof wx.shareFileMessage !== 'function') {
+        return exportRecords(records).then(openSharePreview)
+      }
+      // Keep the file write and share call inside the original tap event.
+      const filePath = exportRecordsSync(records)
+      return new Promise((resolve, reject) => {
+        wx.shareFileMessage({ filePath, fileName: FILE_NAME, success: resolve, fail: reject })
+      }).catch(error => {
+        if (isCancelled(error)) return
+        console.warn('直接转发 Excel 失败，改用文件预览:', error)
+        return openSharePreview(filePath)
+      })
+    })
+  },
   onClearProfile() {
+    if (this.data.exportingRecords) return
     wx.showActionSheet({
       itemList: ['仅清除个人资料', '清除全部数据（资料+加油记录）'],
       success: (res) => {
@@ -151,6 +238,7 @@ Page({
             success: (modalRes) => {
               if (modalRes.confirm) {
                 storage.clearAll()
+                clearExportedRecords()
                 this.loadProfile()
                 wx.showToast({ title: '已全部清除', icon: 'none' })
               }

@@ -48,11 +48,23 @@
     </view>
   </view>
 
+  <view class="section-title">数据管理</view>
+  <view class="info-card">
+    <view class="about-row" bindtap="onExportRecords" aria-role="button">
+      <text class="about-label">{{showShareRecords ? '预览加油记录（Excel）' : '导出加油记录（Excel）'}}</text>
+      <text class="about-arrow">{{exportingRecords ? '正在导出…' : '›'}}</text>
+    </view>
+    <view class="about-row" wx:if="{{showShareRecords}}" bindtap="onShareRecords" aria-role="button">
+      <text class="about-label">发送到微信聊天</text>
+      <text class="about-arrow">›</text>
+    </view>
+  </view>
+
   <view class="section-title">关于</view>
   <view class="info-card">
     <view class="about-row">
       <text class="about-label">版本</text>
-      <text class="about-value">1.0.0</text>
+      <text class="about-value">1.0.1</text>
     </view>
     <view class="about-row">
       <text class="about-label">功能</text>
